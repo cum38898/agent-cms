@@ -14,6 +14,7 @@ use function AgentCmsDemo\sampleSite;
 use function AgentCmsDemo\validateSite;
 
 require __DIR__ . '/../demo/public/compose.php';
+require __DIR__ . '/../demo/public/image-provider.php';
 
 function check(bool $result, string $description): void
 {
@@ -32,7 +33,7 @@ function plan(string $mode, string $scope = 'focus', array $references = []): ob
     return (object) ['mode' => $mode, 'scope' => $scope, 'references' => $references];
 }
 
-function runStub(string $instruction, ?array $site, string $page, array $responses, ?array &$calls): array
+function runStub(string $instruction, ?array $site, string $page, array $responses, ?array &$calls, ?callable $issue = null): array
 {
     $calls = [];
     $stub = static function (array $payload, int $timeout, int $maxBytes) use (&$calls, $responses): object {
@@ -47,9 +48,13 @@ function runStub(string $instruction, ?array $site, string $page, array $respons
             'data' => json_decode($payload['input'], true, 12, JSON_THROW_ON_ERROR),
             'timeout' => $timeout, 'maxBytes' => $maxBytes,
         ];
-        return $responses[$index];
+        $reply = clone $responses[$index];
+        if (!$routing && !property_exists($reply, 'images')) {
+            $reply->images = [];
+        }
+        return $reply;
     };
-    return composeWithProvider($instruction, $site, $page, $stub);
+    return composeWithProvider($instruction, $site, $page, $stub, $issue);
 }
 
 function checkError(callable $operation, int $status, string $description): void
@@ -162,4 +167,46 @@ $legacy = fixture('sample.json');
 check(sampleSite($legacy->instruction, validateSite($legacy->original)) === validateSite($legacy->example), 'Already-open clients can still replay their original sample');
 $legacyPayload = AgentCmsDemo\providerPayload('タイトルを変えて。', validateSite($legacy->original));
 check($legacyPayload['model'] === 'gpt-6-luna' && $legacyPayload['service_tier'] === 'fast', 'Older clients use the same selected model and tier');
-echo "Demo sample, isolated creation, page context, structural edits, 40-page drafts and legacy checks passed.\n";
+
+$issuedUrl = 'image.php?id=' . str_repeat('a', 64);
+$otherUrl = 'image.php?id=' . str_repeat('b', 64);
+$recipe = (object) ['slot' => 'cover', 'prompt' => '鉄板で焼く朝のパンとオーブンの柔らかい光', 'aspect' => 'landscape'];
+$bakery = (object) ['name' => 'パンの工房', 'css' => '', 'pages' => [
+    (object) ['slug' => 'home', 'title' => '工房', 'html' => '<h1>工房</h1><img src="generate:cover" alt="焼きたてのパン"><img src="' . $otherUrl . '" alt="不明">'],
+    (object) ['slug' => 'bread', 'title' => 'パン', 'html' => '<h1>パン</h1><img src="generate:cover" alt="朝のパン">'],
+]];
+$briefs = [];
+$issuer = static function (string $prompt, string $aspect) use (&$briefs, $issuedUrl): string {
+    $briefs[] = [$prompt, $aspect];
+    return $issuedUrl;
+};
+$fresh = (object) ['site' => $bakery, 'images' => [$recipe, (object) ['slot' => 'unused', 'prompt' => '麦', 'aspect' => 'square']]];
+$baked = runStub('パンの工房のサイトを作って', null, 'home', [$fresh], $calls, $issuer)['site'];
+check($briefs === [[$recipe->prompt, 'landscape']], 'Only placed assets are issued and a shared slot costs one image');
+check(count(AgentCmsDemo\existingComposeImages($baked)) === 1 && !str_contains(composeJson($baked), $otherUrl)
+    && !str_contains(composeJson($baked), 'generate:'), 'Every placed slot becomes a local issued URL; an invented image URL is discarded');
+foreach ($baked['pages'] as $entry) {
+    check(str_contains($entry['html'], $issuedUrl), 'The same picture can appear on both pages');
+}
+$incoming = json_decode(composeJson($baked));
+check(composeDraft($incoming, 'home') === $baked, 'An image-bearing draft reloads and can be edited');
+$body = clone $incoming->pages[0];
+$body->html = str_replace('<h1>工房</h1>', '<h1>春の工房</h1>', $body->html);
+$revision = (object) ['name' => null, 'css' => null, 'pages' => [$body], 'page_order' => null, 'images' => []];
+$editedBread = runStub('このページの見出しだけ直して', $baked, 'home', [plan('edit'), $revision], $calls, $issuer)['site'];
+check(str_contains($editedBread['pages'][0]['html'], $issuedUrl) && $editedBread['pages'][1] === $baked['pages'][1]
+    && count($briefs) === 1, 'Text edits retain images without a new generation');
+$badPlan = clone $fresh;
+$badPlan->images = [];
+checkError(static fn() => runStub('写真のある工房', null, 'home', [$badPlan], $calls, $issuer), 502, 'Unresolved generated image slots cannot reach a visitor');
+$untrusted = (object) ['name' => '持ち込み', 'css' => '', 'pages' => [(object) [
+    'slug' => 'home', 'title' => '現在', 'html' => '<h1>現在</h1><img src="generate:cover"><img src="https://example.org/unissued.webp">',
+]]];
+check(!str_contains(composeDraft($untrusted, 'home')['pages'][0]['html'], '<img'), 'Caller-supplied HTML cannot order images or load arbitrary external resources');
+$renderPayload = AgentCmsDemo\demoImagePayload($recipe->prompt, 'landscape');
+check($renderPayload['prompt'] === $recipe->prompt && $renderPayload['size'] === '1536x1024'
+    && $renderPayload['model'] === 'gpt-image-2.6-flare' && $renderPayload['output_format'] === 'webp', 'An issued brief selects a raster model and the planned composition');
+check(AgentCmsDemo\decodeDemoImageResponse(200, '{"data":[{"b64_json":"d2VicA=="}]}') === 'webp', 'The image API response is decoded before file validation');
+checkError(static fn() => AgentCmsDemo\decodeDemoImageResponse(200, '{"data":[]}'), 502, 'An incomplete image response is recoverable');
+checkError(static fn() => AgentCmsDemo\decodeDemoImageResponse(400, '{"error":{"code":"moderation_blocked"}}'), 422, 'An image refusal is not retried as a network failure');
+echo "Demo composition, generated-image placement and reuse, 40-page drafts and legacy checks passed.\n";

@@ -1,6 +1,6 @@
 # 見本サイトの OpenAI API モデル設定
 
-対象は XREA で動く「指示待ちCMS」の見本サイト。運営者の指定により、従来の `gpt-4.1-mini` から `gpt-6-luna` に移行し、対話操作に使う各リクエストに `service_tier: "fast"` を指定した。PHP から OpenAI Responses API を直接呼ぶ。モデルと処理モードは `demo/public/demo-service.php` の `OPENAI_REQUEST_OPTIONS` で管理する。[モデル仕様](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Fast モード](https://developers.openai.com/api/docs/guides/fast-mode)
+対象は XREA で動く「指示待ちCMS」の見本サイト。運営者の指定により、サイトの構成・文章・画像の要否と配置は GPT-6 Luna に任せる。PHP から OpenAI Responses API を呼び、`demo/public/demo-service.php` の `OPENAI_REQUEST_OPTIONS` で `gpt-6-luna` と `service_tier: "fast"` を指定する。[モデル仕様](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Fast モード](https://developers.openai.com/api/docs/guides/fast-mode)
 
 ## 呼び出しごとの設定
 
@@ -13,17 +13,20 @@
 
 「白紙から作る」は判定を省いて生成に進む。入力済みの見本は同梱ファイルで再生する。各自由入力の実処理モードは、OpenAI の応答にある `model` と `service_tier` をレスポンスヘッダー `X-Demo-OpenAI` に転記して確認できる。
 
+Lunaは制作結果に各画像の描写、縦横比、配置を含める。生成用のURLは検証した配置だけに発行する。表示中のページに必要な画像を Images API の `gpt-image-2.6-flare` で生成する。設定は `demo/public/image-provider.php` にあり、品質はmedium、構図の検討量はlow、出力はWebP。再送と複数箇所での再利用には同じ保存済み画像を返す。[画像生成API](https://developers.openai.com/api/docs/guides/image-generation)
+
 ## 応答、状態、保存
 
 - 各呼び出しで指示と用途別のJSON Schemaを渡す。PHPが完成した構造化出力を検証してから、サイト全体をブラウザーに返す。テキストの詳しさは制作指示と各フィールドの上限で制御する。
 - 単発のHTTPSリクエストを使い、会話の履歴やモデルの発話フェーズは保持しない。画面の状態はタブに保存し、部分編集の入力は対象ページから作る。編集の前後を比較できる。
-- APIに `store: false` を指定する。設置者のプロジェクトのZDR契約や処理地域は個別設定に従う。XREA側では、成功した結果を再送用に非公開で24時間保持する。
+- Responses APIに `store: false` を指定する。設置者のプロジェクトのZDR契約や処理地域は個別設定に従う。XREA側では、サイトの編集結果を再送用に非公開で24時間、画像を最後の閲覧または編集での利用から7日間保持する。
 - 出力は一括検証・保存するため、ストリーミング、WebSocket、説明用の前置きや推論要約は使わない。ツールの登録・選択、並列実行、ツール間の推論再利用、会話の圧縮は、この呼び出し経路には含まれない。
 - 入力は短い指示と、その時点の編集対象から構成する。プロバイダーの既定のキャッシュ動作を使う。固定キー・明示的な区切り・保存期間の延長・過去の応答IDを使ったキャッシュ比較は設定していない。
-- 各呼び出しでFastを指定する。バッチや予約処理は使用しない。費用は設置者のOpenAIプロジェクトに発生する。指示ファイルやSDKへの変更は不要。
+- Lunaの呼び出しでFastを指定する。画像生成の料金も設置者のOpenAIプロジェクトに発生する。
 
 ## 検証
 
 - `php tests/demo-compose-test.php`、`php tests/demo-artwork-test.php`、`php tests/demo-quota-test.php` でリクエストの設定、作例から独立した生成、部分編集、描画、失敗・再送・並行時の利用回数を確認した。
 - `node --test tests/*.test.mjs` は、MCPの新旧SDKを設定した環境で26件すべて成功した。
 - 公開デモで指示判定、新規作成、部分編集の応答を確認した。OpenAIが返した値はいずれも `gpt-6-luna` と `fast`。成功直後に通信を切った試験では、再送で同じ結果を受け取り、成功回数の増加は1回だった。
+- 公開デモで焼き菓子店を作り、写真を指定せずにレモンタルトを主役にしたところ、1536×1024のWebP画像が1枚生成された。営業時間の見出し変更と再読み込みで追加の画像生成リクエストは0件。文字だけの読書会の案内では、画像の発行・生成は0件だった。`php tests/demo-image-assets-test.php` で画像の保存期限・同時実行・再送も検証した。

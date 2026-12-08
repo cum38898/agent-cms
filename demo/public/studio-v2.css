@@ -285,6 +285,27 @@ textarea[aria-invalid="true"] { border-color: var(--error); }
 
 .comparison button:hover { color: #1a392a; }
 
+.image-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.image-feedback:has(p:not(:empty)) { margin-bottom: 7px; }
+
+.image-feedback button {
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
 .preview-surface {
   overflow: hidden;
   border: 1px solid var(--line);

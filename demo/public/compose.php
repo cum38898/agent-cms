@@ -6,6 +6,7 @@ namespace AgentCmsDemo;
 
 require_once __DIR__ . '/demo-service.php';
 require_once __DIR__ . '/artwork.php';
+require_once __DIR__ . '/image-assets.php';
 
 const MAX_COMPOSE_BYTES = 2 * 1024 * 1024;
 const MAX_MODEL_CONTEXT_BYTES = 96 * 1024;
@@ -16,6 +17,7 @@ const MAX_PAGES = 40;
 const SLUG_PATTERN = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*';
 const ID_PATTERN = '[\p{L}][\p{L}\p{M}\p{N}_:-]{0,79}';
 const DEMO_PHOTO = 'assets/library.webp';
+const ISSUED_IMAGE_PATTERN = '~\Aimage\.php\?id=[0-9a-f]{64}\z~D';
 
 const HTML_ELEMENTS = [
     'a', 'address', 'article', 'aside', 'b', 'bdi', 'bdo', 'blockquote', 'br', 'caption', 'code',
@@ -130,7 +132,6 @@ function safeAttribute(string $name, string $value): bool
 {
     return match ($name) {
         'id' => preg_match('/\A' . ID_PATTERN . '\z/u', $value) === 1,
-        'src' => $value === DEMO_PHOTO,
         'loading' => in_array($value, ['lazy', 'eager'], true),
         'dir' => in_array($value, ['ltr', 'rtl', 'auto'], true),
         'scope' => in_array($value, ['row', 'col', 'rowgroup', 'colgroup'], true),
@@ -145,20 +146,20 @@ function encodeMarkup(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
 }
 
-function renderSafeChildren(\DOMNode $parent, array $slugs, string $currentPage, bool $allowDemoPhoto): string
+function renderSafeChildren(\DOMNode $parent, array $slugs, string $currentPage, bool $allowDemoPhoto, ?array $imageSources): string
 {
     $html = '';
     foreach ($parent->childNodes as $child) {
         if ($child instanceof \DOMText && !$child instanceof \DOMCdataSection) {
             $html .= encodeMarkup($child->data);
         } elseif ($child instanceof \DOMElement) {
-            $html .= renderSafeElement($child, $slugs, $currentPage, $allowDemoPhoto);
+            $html .= renderSafeElement($child, $slugs, $currentPage, $allowDemoPhoto, $imageSources);
         }
     }
     return $html;
 }
 
-function renderSafeElement(\DOMElement $element, array $slugs, string $currentPage, bool $allowDemoPhoto): string
+function renderSafeElement(\DOMElement $element, array $slugs, string $currentPage, bool $allowDemoPhoto, ?array $imageSources): string
 {
     $tag = strtolower($element->tagName);
     if (in_array($tag, BLOCKED_SUBTREES, true) || str_contains($tag, ':')) {
@@ -168,7 +169,7 @@ function renderSafeElement(\DOMElement $element, array $slugs, string $currentPa
         return renderDemoSvg($element);
     }
     if (!in_array($tag, HTML_ELEMENTS, true)) {
-        return renderSafeChildren($element, $slugs, $currentPage, $allowDemoPhoto);
+        return renderSafeChildren($element, $slugs, $currentPage, $allowDemoPhoto, $imageSources);
     }
 
     $attributes = [];
@@ -178,7 +179,7 @@ function renderSafeElement(\DOMElement $element, array $slugs, string $currentPa
         $allowed = in_array($name, GLOBAL_ATTRIBUTES, true)
             || in_array($name, HTML_ATTRIBUTES[$tag] ?? [], true)
             || preg_match('/\Aaria-[a-z]+(?:-[a-z]+)*\z/', $name) === 1;
-        if ($name !== 'href' && $allowed && safeAttribute($name, $value)) {
+        if ($name !== 'href' && $name !== 'src' && $allowed && safeAttribute($name, $value)) {
             $attributes[$name] = $value;
         }
     }
@@ -189,9 +190,17 @@ function renderSafeElement(\DOMElement $element, array $slugs, string $currentPa
         }
     }
     if ($tag === 'img') {
-        if (!$allowDemoPhoto || !isset($attributes['src'])) {
+        $src = $element->getAttribute('src');
+        // A stored draft can contain issued URLs; a model may reuse only the URLs in its source site
+        // or the image slots it planned in this response. Client HTML can never issue a new image.
+        $allowed = $imageSources === null ? preg_match(ISSUED_IMAGE_PATTERN, $src) === 1 : isset($imageSources[$src]);
+        if (!$allowed && !($allowDemoPhoto && $src === DEMO_PHOTO)) {
+            if ($imageSources !== null && str_starts_with($src, 'generate:')) {
+                throw new DemoError(INVALID_RESULT, 502);
+            }
             return '';
         }
+        $attributes['src'] = $src;
         $attributes['alt'] ??= '';
     }
     ksort($attributes);
@@ -204,12 +213,12 @@ function renderSafeElement(\DOMElement $element, array $slugs, string $currentPa
     }
     $html .= '>';
     if (!in_array($tag, VOID_ELEMENTS, true)) {
-        $html .= renderSafeChildren($element, $slugs, $currentPage, $allowDemoPhoto) . '</' . $tag . '>';
+        $html .= renderSafeChildren($element, $slugs, $currentPage, $allowDemoPhoto, $imageSources) . '</' . $tag . '>';
     }
     return $html;
 }
 
-function normalizeMarkup(mixed $html, array $slugs, string $currentPage, bool $allowDemoPhoto): ?string
+function normalizeMarkup(mixed $html, array $slugs, string $currentPage, bool $allowDemoPhoto, ?array $imageSources = null): ?string
 {
     if (!boundedString($html, MAX_MARKUP_BYTES, false)) {
         return null;
@@ -225,7 +234,7 @@ function normalizeMarkup(mixed $html, array $slugs, string $currentPage, bool $a
         return null;
     }
     $body = $document->getElementsByTagName('body')->item(0);
-    $safeHtml = $body === null ? '' : trim(renderSafeChildren($body, $slugs, $currentPage, $allowDemoPhoto));
+    $safeHtml = $body === null ? '' : trim(renderSafeChildren($body, $slugs, $currentPage, $allowDemoPhoto, $imageSources));
     return boundedString($safeHtml, MAX_MARKUP_BYTES, false) ? $safeHtml : null;
 }
 
@@ -236,7 +245,7 @@ function validPageShape(mixed $page): bool
         && boundedString($page->html, MAX_MARKUP_BYTES, false);
 }
 
-function normalizeComposedSite(mixed $site, bool $allowDemoPhoto = true): ?array
+function normalizeComposedSite(mixed $site, bool $allowDemoPhoto = true, ?array $imageSources = null): ?array
 {
     if (!requiredFields($site, ['name', 'css', 'pages'])
         || !validText($site->name, SITE_TEXT_LIMITS['name'])
@@ -258,7 +267,7 @@ function normalizeComposedSite(mixed $site, bool $allowDemoPhoto = true): ?array
 
     $pages = [];
     foreach ($site->pages as $page) {
-        $html = normalizeMarkup($page->html, $slugs, $page->slug, $allowDemoPhoto);
+        $html = normalizeMarkup($page->html, $slugs, $page->slug, $allowDemoPhoto, $imageSources);
         if ($html === null) {
             return null;
         }
@@ -351,11 +360,22 @@ function composePageListSchema(): array
     ])];
 }
 
+function composeImagesSchema(): array
+{
+    return ['type' => 'array', 'description' => '今回新しく生成して配置する画像。新しい画像が不要なら空配列。', 'items' => objectSchema([
+        'slot' => ['type' => 'string', 'description' => 'HTMLの generate: に続く一意の短い英小文字スラッグ。例 cover'],
+        'prompt' => ['type' => 'string', 'description' => '画像モデルへの具体的な描写。被写体、場面、構図、光、写真または画風。'],
+        'aspect' => ['type' => 'string', 'enum' => ['landscape', 'portrait', 'square']],
+    ])];
+}
+
 function composeMarkupInstructions(): string
 {
     return <<<'PROMPT'
 HTMLはbody内の断片を使う。各ページの主見出しと、必要な内部リンクを書き、スマートフォンでも読みやすくする。ページ上限はhomeを含めて40。スラッグは小文字の英字から始まり、小文字の英数字と単一のハイフンで作る。リンクはhome.html、slug.html、#id、slug.html#idを使い、リンク先と対応するidを用意する。idは文字から始めて文字、数字、アンダースコア、コロン、ハイフンを使える。
-セマンティックなHTML、画像の代替テキスト、端末の標準書体を使う。題材にふさわしければ、CSSの図形やグラデーション、静的なインラインSVG（基本図形、path、内部グラデーションなど）で自作の図表やイラストを作れる。イラストを実物の写真と呼ばない。本文と共通CSSをコンパクトに書く。CSSでは@mediaと@supportsを使用できる。外部リソース、スクリプト、イベント属性、フォーム、インラインスタイル、CSSのurl()とエスケープを使用しない。
+写真やイラストは実際に生成できる。「画像」という言葉がなくても、題材と指示から、利用者が何を見たいかを判断する。商品や料理、店や会場、作品や風景などを見せるページでは、その魅力や内容を伝える位置に必要な画像を配置する。画像を増やす数合わせはしない。画像を使わない指定、既存素材を残す指定や文章だけの変更を尊重する。
+新しく作る画像ごとにimagesにslot、具体的な描写prompt、aspectを記し、対応箇所のHTMLに <img src="generate:cover" alt="具体的な被写体"> の形で入れる。cover部分はその画像のslotに置き換える。同じ画像を複数箇所で使うときはslotを共有する。既存の生成画像のsrcはそのまま再利用できる。URLを創作しない。写真に適した内容を図形や空の枠で代用しない。図解にはCSSと静的なインラインSVGも使える。
+セマンティックなHTML、画像の代替テキスト、端末の標準書体を使う。本文と共通CSSをコンパクトに書く。CSSでは@mediaと@supportsを使用できる。外部リソース、スクリプト、イベント属性、フォーム、インラインスタイル、CSSのurl()とエスケープを使用しない。
 PROMPT;
 }
 
@@ -369,10 +389,10 @@ function createComposePayload(string $instruction): array
     $site['type'] = ['object', 'null'];
     $instructions = <<<'PROMPT'
 instructionに沿って、まっさらな状態からサイトを制作する。題材に合わせてサイト名、掲載文、構成、ページの数、色、文字組みと余白を考える。入力で指定された文言、言語、デザイン、ページ構成は尊重する。未指定の部分は掲載できる具体的な本文と、用途に合うデザインを作る。汎用的な仮文や目的のない飾りのラベルを避ける。
-新しいサイト全体をsiteに返し、トップページをhomeにする。必要なページを作り互いに移動できるようにする。外部画像やimgは使わない。制作として読める指示がない場合だけsiteをnullにする。
+新しいサイト全体をsiteに返し、トップページをhomeにする。必要なページを作り互いに移動できるようにする。制作として読める指示がない場合だけsiteをnullにする。
 PROMPT;
     return structuredComposePayload(
-        'demo_new_site', objectSchema(['site' => $site]), $instructions . "\n" . composeMarkupInstructions(),
+        'demo_new_site', objectSchema(['site' => $site, 'images' => composeImagesSchema()]), $instructions . "\n" . composeMarkupInstructions(),
         ['instruction' => $instruction], 7500
     );
 }
@@ -431,6 +451,7 @@ function composePayload(string $instruction, array $site, string $page, string $
         'name' => ['type' => ['string', 'null'], 'description' => '新しいサイト名、60文字以内。変更なしはnull'],
         'css' => ['type' => ['string', 'null'], 'description' => '変更後の共通CSS全体、UTF-8で12 KiB以内。変更なしはnull'],
         'pages' => composePageListSchema(),
+        'images' => composeImagesSchema(),
         'page_order' => [
             'type' => ['array', 'null'], 'items' => ['type' => 'string'], 'minItems' => 1, 'maxItems' => MAX_PAGES,
             'description' => '削除や並べ替えをするときの更新後の全スラッグ。既存の順序を保ち末尾に追加するだけならnull',
@@ -447,7 +468,7 @@ PROMPT;
     );
 }
 
-function mergeComposition(mixed $edit, array $site): ?array
+function mergeComposition(mixed $edit, array $site, ?array $imageSources = null): ?array
 {
     if (!requiredFields($edit, ['name', 'css', 'pages', 'page_order'])
         || !is_array($edit->pages) || count($edit->pages) > MAX_PAGES
@@ -491,41 +512,106 @@ function mergeComposition(mixed $edit, array $site): ?array
     }
     return normalizeComposedSite((object) [
         'name' => $edit->name ?? $site['name'], 'css' => $edit->css ?? $site['css'], 'pages' => array_values($ordered),
-    ], $allowDemoPhoto);
+    ], $allowDemoPhoto, $imageSources);
 }
 
-function composeWithProvider(string $instruction, ?array $site, string $page, callable $request): array
+function existingComposeImages(array $site): array
 {
-    $plan = $site === null ? null : composePlan($request(composePlanPayload($instruction), 8, 16384));
-    if ($site === null || $plan->mode === 'new') {
-        $response = $request(createComposePayload($instruction), 42, MAX_MODEL_RESPONSE_BYTES);
-        if (requiredFields($response, ['site'])) {
-            if ($response->site === null) {
-                throw new DemoError('作りたいサイトの題材や載せたい内容を書いてお試しください。', 422);
-            }
-            $created = normalizeComposedSite($response->site, false);
-            if ($created !== null) {
-                if ($created === $site) {
-                    return ['site' => $site, 'source' => 'unchanged'];
-                }
-                return ['site' => $created, 'source' => 'openai', 'operation' => 'create'];
-            }
+    $sources = [];
+    foreach ($site['pages'] as $entry) {
+        preg_match_all('~ src="(image\.php\?id=[a-f0-9]{64})"~', $entry['html'], $matches);
+        foreach ($matches[1] as $url) {
+            $sources[$url] = true;
         }
+    }
+    return $sources;
+}
+
+function plannedComposeImages(mixed $images): array
+{
+    if (!is_array($images)) {
         throw new DemoError(INVALID_RESULT, 502);
     }
-    if ($plan->mode === 'unchanged') {
+    $plans = [];
+    foreach ($images as $image) {
+        if (!requiredFields($image, ['slot', 'prompt', 'aspect']) || !validSlug($image->slot)
+            || !validText($image->prompt, 3000) || !in_array($image->aspect, ['landscape', 'portrait', 'square'], true)) {
+            throw new DemoError(INVALID_RESULT, 502);
+        }
+        $src = 'generate:' . $image->slot;
+        if (isset($plans[$src])) {
+            throw new DemoError(INVALID_RESULT, 502);
+        }
+        $plans[$src] = $image;
+    }
+    return $plans;
+}
+
+function issueComposeImages(array $site, array $plans, ?callable $issue): array
+{
+    if ($plans === []) {
+        return $site;
+    }
+    $issued = [];
+    foreach ($site['pages'] as $index => $entry) {
+        // Match only canonical img src attributes, after page and markup validation.
+        $html = preg_replace_callback('~ src="(generate:[a-z0-9-]+)"~', static function ($match) use ($plans, $issue, &$issued) {
+            $slot = $match[1];
+            if ($issue === null || !isset($plans[$slot])) {
+                throw new DemoError(INVALID_RESULT, 502);
+            }
+            $image = $plans[$slot];
+            $url = $issued[$slot] ??= $issue($image->prompt, $image->aspect);
+            if (!is_string($url) || !preg_match(ISSUED_IMAGE_PATTERN, $url)) {
+                throw new DemoError(INVALID_RESULT, 502);
+            }
+            return ' src="' . $url . '"';
+        }, $entry['html']);
+        if ($html === null || strlen($html) > MAX_MARKUP_BYTES) {
+            throw new DemoError(INVALID_RESULT, 502);
+        }
+        $site['pages'][$index]['html'] = $html;
+    }
+    return $site;
+}
+
+function composeWithProvider(string $instruction, ?array $site, string $page, callable $request, ?callable $issue = null): array
+{
+    $plan = $site === null ? null : composePlan($request(composePlanPayload($instruction), 8, 16384));
+    if ($plan?->mode === 'unchanged') {
         return ['site' => $site, 'source' => 'unchanged'];
     }
 
-    $payload = composePayload($instruction, $site, $page, $plan->scope, $plan->references);
-    $result = mergeComposition($request($payload, 42, MAX_MODEL_RESPONSE_BYTES), $site);
+    $fresh = $site === null || $plan->mode === 'new';
+    $payload = $fresh ? createComposePayload($instruction) : composePayload($instruction, $site, $page, $plan->scope, $plan->references);
+    $response = $request($payload, 42, MAX_MODEL_RESPONSE_BYTES);
+    $images = plannedComposeImages($response->images ?? null);
+    $content = clone $response;
+    unset($content->images);
+    $sources = $images + ($fresh ? [] : existingComposeImages($site));
+    if ($fresh) {
+        if (!requiredFields($content, ['site'])) {
+            throw new DemoError(INVALID_RESULT, 502);
+        }
+        if ($content->site === null) {
+            throw new DemoError('作りたいサイトの題材や載せたい内容を書いてお試しください。', 422);
+        }
+        $result = normalizeComposedSite($content->site, false, $sources);
+    } else {
+        $result = mergeComposition($content, $site, $sources);
+    }
     if ($result === null) {
         throw new DemoError(INVALID_RESULT, 502);
     }
+    $result = issueComposeImages($result, $images, $issue);
     if ($result === $site) {
         return ['site' => $site, 'source' => 'unchanged'];
     }
-    return ['site' => $result, 'source' => 'openai'];
+    $updated = ['site' => $result, 'source' => 'openai'];
+    if ($fresh) {
+        $updated['operation'] = 'create';
+    }
+    return $updated;
 }
 
 function composeDraft(mixed $site, mixed $page): ?array
@@ -563,11 +649,20 @@ function handleComposeRequest(): array
     $generate = static fn(array $payload, int $timeout, int $maxBytes): mixed => readProviderOutput(
         requestOpenAi($payload, $directory, $key, $timeout, $maxBytes)
     );
-    return runFreeEdit(
-        $directory, $key, $identity,
-        static fn(): array => composeWithProvider($instruction, $site, $request->page, $generate),
-        $requestId
-    );
+    $issue = static function (string $prompt, string $aspect) use ($directory, $key, $requestId, $identity): string {
+        static $scope;
+        $scope ??= hash('sha256', ($requestId ?? $_SERVER['REMOTE_ADDR']) . "\0" . composeJson($identity));
+        return issueDemoImage($directory, $key, $scope, $prompt, $aspect);
+    };
+    return runFreeEdit($directory, $key, $identity, static function () use ($instruction, $site, $request, $generate, $issue, $directory): array {
+        $result = composeWithProvider($instruction, $site, $request->page, $generate, $issue);
+        if ($result['source'] === 'openai') {
+            foreach (existingComposeImages($result['site']) as $src => $_) {
+                touchDemoImage($directory, substr($src, strlen('image.php?id=')));
+            }
+        }
+        return $result;
+    }, $requestId);
 }
 
 if (PHP_SAPI !== 'cli') {

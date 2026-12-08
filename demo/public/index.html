@@ -6,8 +6,8 @@
   <meta name="description" content="日本語で指示を出して、見本サイトの文章やレイアウト、ページ構成を編集できるCMS体験デモです。">
   <title>サイトを編集してみる | 38898 Agent CMS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./studio-v2.css?rev=3">
-  <script src="./studio-v2.js?rev=3" defer></script>
+  <link rel="stylesheet" href="./studio-v2.css?rev=4">
+  <script src="./studio-v2.js?rev=4" defer></script>
 </head>
 <body>
   <header class="page-header">
@@ -54,6 +54,10 @@
               <button id="show-after" type="button" aria-pressed="true">変更後</button>
             </div>
           </div>
+        </div>
+        <div class="image-feedback">
+          <p id="image-status" role="status" aria-atomic="true"></p>
+          <button id="retry-images" type="button" hidden>画像を再試行</button>
         </div>
         <div class="preview-surface">
           <p class="blank-preview" id="blank-preview" hidden>新しいサイトがここに表示されます。</p>

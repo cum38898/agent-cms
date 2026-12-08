@@ -11,7 +11,14 @@ const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3
 const fragmentPattern = /^\p{L}[\p{L}\p{M}\p{N}_:-]{0,79}$/u;
 const photoPath = "assets/library.webp";
 const photoUrl = new URL(photoPath, window.location.href);
-const canLoadPhoto = /^https?:$/.test(photoUrl.protocol) && photoUrl.origin === window.location.origin;
+const imageEndpoint = new URL("image.php", window.location.href);
+const generatedImagePattern = /^image\.php\?id=([0-9a-f]{64})$/;
+const canLoadPreviewImages = /^https?:$/.test(window.location.protocol) &&
+  [photoUrl, imageEndpoint].every(({ origin }) => origin === window.location.origin);
+const imagePendingKey = `${draftKey}.image-pending.`;
+const imageRequestTimeout = 125000;
+const maxImageRetrySeconds = 3600;
+const maxImageRequests = 2;
 const compactLayout = window.matchMedia("(max-width: 960px)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const encoder = new TextEncoder();
@@ -37,6 +44,12 @@ const previewBaseStyles = `
   body { margin: 0; line-height: 1.6; overflow-wrap: break-word; }
   *, *::before, *::after { box-sizing: border-box; }
   img, svg { max-width: 100%; height: auto; }
+  img[data-cms-image-placeholder] {
+    min-width: min(8rem, 100%);
+    min-height: 3rem;
+    background: #e9eee7;
+    color: #395645;
+  }
   :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 `;
 
@@ -59,6 +72,8 @@ const afterButton = document.getElementById("show-after");
 const pagePicker = document.getElementById("page-picker");
 const pageSelect = document.getElementById("page-select");
 const frame = document.getElementById("preview-frame");
+const imageStatus = document.getElementById("image-status");
+const retryImages = document.getElementById("retry-images");
 
 let starter;
 let artworkTags;
@@ -73,6 +88,10 @@ let retryTarget = null;
 let isSending = false;
 let frameDocument;
 let styledSite;
+let shownImages = new Map();
+const imageJobs = new Map();
+let activeImageRequests = 0;
+let imageTimer;
 
 function unicodeLength(value) {
   return Array.from(value).length;
@@ -352,6 +371,215 @@ function copyArtwork(node, depth = 0) {
   return element;
 }
 
+function imageUrl(id) {
+  const url = new URL(imageEndpoint);
+  url.searchParams.set("id", id);
+  return url.href;
+}
+
+function readImagePendingUntil(id) {
+  try {
+    const deadline = Number(sessionStorage.getItem(imagePendingKey + id)) || 0;
+    return Math.min(deadline, Date.now() + maxImageRetrySeconds * 1000);
+  } catch {
+    return 0;
+  }
+}
+
+function setImagePendingUntil(id, job, deadline) {
+  job.pendingUntil = deadline;
+  try {
+    if (deadline) {
+      sessionStorage.setItem(imagePendingKey + id, String(deadline));
+    } else {
+      sessionStorage.removeItem(imagePendingKey + id);
+    }
+  } catch {
+    // Requests can still be tracked for the lifetime of the current page.
+  }
+}
+
+function copyImage(source, element, images) {
+  const path = source.getAttribute("src");
+  if (!canLoadPreviewImages || !source.hasAttribute("alt")) return false;
+  element.referrerPolicy = "no-referrer";
+  if (path === photoPath) {
+    element.src = photoUrl.href;
+    return true;
+  }
+  const match = generatedImagePattern.exec(path);
+  if (!match || match[0] !== path) return false;
+
+  const id = match[1];
+  if (!images.has(id)) images.set(id, []);
+  images.get(id).push(element);
+  element.dataset.cmsImagePlaceholder = "";
+  element.addEventListener("load", () => delete element.dataset.cmsImagePlaceholder);
+  element.addEventListener("error", () => {
+    const job = imageJobs.get(id);
+    if (job?.state === "ready" && shownImages.get(id)?.includes(element)) {
+      finishImageJob(id, job, "failed");
+      updateImageNodes(id);
+      updateImageStatus();
+    }
+  });
+  return true;
+}
+
+function updateImageNodes(id) {
+  const ready = imageJobs.get(id).state === "ready";
+  for (const element of shownImages.get(id) ?? []) {
+    if (ready) {
+      if (!element.hasAttribute("src")) element.src = imageUrl(id);
+    } else {
+      element.dataset.cmsImagePlaceholder = "";
+      element.removeAttribute("src");
+    }
+  }
+}
+
+function updateImageStatus() {
+  const states = Array.from(shownImages.keys(), (id) => imageJobs.get(id).state);
+  const failed = states.includes("failed");
+  const expired = states.includes("expired");
+  const refused = states.includes("refused");
+  const pending = states.includes("loading") || states.includes("waiting");
+  const message = [
+    failed ? "画像を表示できませんでした。" : "",
+    expired ? "画像の保存期限が切れました。" : "",
+    refused ? "この内容の画像は作れませんでした。別の題材や表現を指示してください。" : "",
+    pending ? "画像を準備しています…" : "",
+  ].join("");
+  if (imageStatus.textContent !== message) imageStatus.textContent = message;
+  retryImages.hidden = !failed;
+}
+
+function finishImageJob(id, job, state) {
+  setImagePendingUntil(id, job, 0);
+  job.state = state;
+}
+
+function imageErrorState(status) {
+  if (status === 422) return "refused";
+  return [404, 410].includes(status) ? "expired" : "failed";
+}
+
+function waitForImage(job, delay) {
+  job.retryAt = Date.now() + delay;
+  job.state = "waiting";
+}
+
+function imageRetryDelay(response) {
+  const seconds = Number(response.headers.get("Retry-After")) || 2;
+  return Math.max(1, Math.min(maxImageRetrySeconds, seconds)) * 1000;
+}
+
+async function fetchImageStatus(url, method) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), method === "HEAD" ? 10000 : imageRequestTimeout);
+  try {
+    const options = { method, cache: "no-store", redirect: "error", signal: controller.signal };
+    if (method === "POST") {
+      options.headers = { "Content-Type": "application/json", Accept: "application/json" };
+      options.body = "{}";
+    }
+    const response = await fetch(url, options);
+    const data = method === "POST" && [200, 202].includes(response.status) ? await response.json().catch(() => null) : null;
+    return { response, data };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function loadPreviewImage(id, job) {
+  const url = imageUrl(id);
+  try {
+    const { response: head } = await fetchImageStatus(url, "HEAD");
+    if (head.status === 200) {
+      finishImageJob(id, job, "ready");
+      return;
+    }
+    if (head.status !== 202) {
+      finishImageJob(id, job, imageErrorState(head.status));
+      return;
+    }
+
+    const remaining = job.pendingUntil - Date.now();
+    if (remaining > 0) {
+      waitForImage(job, Math.min(remaining, imageRetryDelay(head)));
+      return;
+    }
+    if (job.attempts >= 2) {
+      finishImageJob(id, job, "failed");
+      return;
+    }
+    if (!shownImages.has(id)) {
+      waitForImage(job, 0);
+      return;
+    }
+
+    job.attempts += 1;
+    setImagePendingUntil(id, job, Date.now() + imageRequestTimeout);
+    const { response, data } = await fetchImageStatus(url, "POST");
+    if (response.status === 202) {
+      const delay = imageRetryDelay(response);
+      if (data?.status === "retrying") {
+        job.attempts -= 1;
+        setImagePendingUntil(id, job, Date.now() + delay);
+      }
+      waitForImage(job, delay);
+    } else {
+      const state = response.status === 200 && data?.status === "ready" ? "ready"
+        : imageErrorState(response.status);
+      finishImageJob(id, job, state);
+    }
+  } catch {
+    if (job.retriedConnection) {
+      finishImageJob(id, job, "failed");
+    } else {
+      job.retriedConnection = true;
+      waitForImage(job, 1000);
+    }
+  }
+}
+
+function runImageQueue() {
+  window.clearTimeout(imageTimer);
+  const now = Date.now();
+  let nextCheck = Infinity;
+  for (const id of shownImages.keys()) {
+    if (activeImageRequests >= maxImageRequests) break;
+    const job = imageJobs.get(id);
+    if (job.state !== "waiting") continue;
+    if (job.retryAt > now) {
+      nextCheck = Math.min(nextCheck, job.retryAt);
+      continue;
+    }
+    job.state = "loading";
+    activeImageRequests += 1;
+    void loadPreviewImage(id, job).finally(() => {
+      activeImageRequests -= 1;
+      updateImageNodes(id);
+      runImageQueue();
+    });
+  }
+  if (activeImageRequests < maxImageRequests && nextCheck < Infinity) {
+    imageTimer = window.setTimeout(runImageQueue, Math.max(0, nextCheck - Date.now()));
+  }
+  updateImageStatus();
+}
+
+function showImages(images) {
+  shownImages = images;
+  for (const id of images.keys()) {
+    if (!imageJobs.has(id)) {
+      imageJobs.set(id, { state: "waiting", retryAt: 0, attempts: 0, pendingUntil: readImagePendingUntil(id) });
+    }
+    updateImageNodes(id);
+  }
+  runImageQueue();
+}
+
 function copyPreviewChildren(source, target, context, depth = 0) {
   if (depth > 128) {
     return;
@@ -372,12 +600,7 @@ function copyPreviewChildren(source, target, context, depth = 0) {
     }
     const element = frameDocument.createElement(node.localName);
     copyAttributes(node, element);
-    if (node.localName === "img") {
-      if (!canLoadPhoto || node.getAttribute("src") !== photoPath || !node.hasAttribute("alt")) {
-        continue;
-      }
-      element.src = photoUrl.href;
-    }
+    if (node.localName === "img" && !copyImage(node, element, context.images)) continue;
     if (node.localName === "a") {
       const link = internalLink(node.getAttribute("href"), context.page, context.site, node.textContent);
       if (link) {
@@ -402,6 +625,7 @@ function renderPreview() {
   if (blankPreview) blankPreview.hidden = !startingBlank;
   frame.hidden = startingBlank;
   if (startingBlank) {
+    showImages(new Map());
     previewControls.hidden = true;
     editJump.hidden = true;
     preview.removeAttribute("aria-busy");
@@ -418,10 +642,12 @@ function renderPreview() {
   const template = document.createElement("template");
   template.innerHTML = page.html;
   const content = frameDocument.createDocumentFragment();
-  copyPreviewChildren(template.content, content, { page, site });
+  const images = new Map();
+  copyPreviewChildren(template.content, content, { page, site, images });
   frameDocument.title = page.title;
   frameDocument.body.dataset.page = page.slug;
   frameDocument.body.replaceChildren(content);
+  showImages(images);
   if (pageChanged) {
     frame.contentWindow.scrollTo(0, 0);
   }
@@ -442,7 +668,7 @@ function renderPreview() {
 }
 
 function initializeFrame() {
-  const imageSource = canLoadPhoto ? `${photoUrl.origin}${photoUrl.pathname}` : "'none'";
+  const imageSource = canLoadPreviewImages ? `${photoUrl.href} ${imageEndpoint.href}` : "'none'";
   const policy = [
     "default-src 'none'",
     "form-action 'none'",
@@ -676,6 +902,19 @@ pageSelect.addEventListener("change", () => {
   preferredPage = pageSelect.value;
   saveDraft();
   renderPreview();
+});
+
+retryImages.addEventListener("click", () => {
+  for (const id of shownImages.keys()) {
+    const job = imageJobs.get(id);
+    if (job.state === "failed") {
+      job.attempts = 0;
+      job.retriedConnection = false;
+      waitForImage(job, 0);
+    }
+  }
+  previewHeading.focus({ preventScroll: true });
+  runImageQueue();
 });
 
 editJump.addEventListener("click", () => instruction.focus());

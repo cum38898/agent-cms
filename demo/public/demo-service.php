@@ -248,12 +248,12 @@ function parseProviderResult(string $body): array
     return $site;
 }
 
-function requestOpenAi(array $payload, string $directory, string $key, int $timeout, int $maxResponseBytes): string
+function postOpenAi(string $endpoint, array $payload, string $key, int $timeout, int $maxResponseBytes): array
 {
-    if (!function_exists('curl_init')) {
+    if (!function_exists('curl_init') || !in_array($endpoint, ['responses', 'images/generations'], true)) {
         throw new DemoError(SERVICE_UNAVAILABLE, 503);
     }
-    $request = curl_init('https://api.openai.com/v1/responses');
+    $request = curl_init('https://api.openai.com/v1/' . $endpoint);
     $body = '';
     if ($request === false || !curl_setopt_array($request, [
         CURLOPT_POST => true,
@@ -281,7 +281,13 @@ function requestOpenAi(array $payload, string $directory, string $key, int $time
         }
         throw new DemoError(SERVICE_UNAVAILABLE, 502);
     }
-    if (curl_getinfo($request, CURLINFO_RESPONSE_CODE) !== 200) {
+    return [curl_getinfo($request, CURLINFO_RESPONSE_CODE), $body];
+}
+
+function requestOpenAi(array $payload, string $directory, string $key, int $timeout, int $maxResponseBytes): string
+{
+    [$status, $body] = postOpenAi('responses', $payload, $key, $timeout, $maxResponseBytes);
+    if ($status !== 200) {
         throw new DemoError(SERVICE_UNAVAILABLE, 502);
     }
     return $body;
