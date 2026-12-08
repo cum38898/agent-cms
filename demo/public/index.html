@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="日本語の指示を送って、架空のまちの掲示板を更新するCMS体験デモです。">
-  <title>掲示板を更新する見本サイト | 指示待ちCMS</title>
+  <meta name="description" content="日本語で指示を出して、見本サイトの文章やレイアウト、ページ構成を編集できるCMS体験デモです。">
+  <title>サイトを編集してみる | 38898 Agent CMS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./demo.css">
-  <script src="./demo.js" defer></script>
+  <link rel="stylesheet" href="./studio-v2.css">
+  <script src="./studio-v2.js?rev=2" defer></script>
 </head>
 <body>
   <header class="page-header">
@@ -18,43 +18,43 @@
   </header>
 
   <main class="shell">
-    <div class="intro">
-      <h1>掲示板を更新してみる</h1>
-    </div>
+    <h1 class="page-title">サイトを編集してみる</h1>
 
     <div class="workspace">
       <section class="editor" aria-labelledby="instruction-label">
         <form id="edit-form" novalidate>
           <label id="instruction-label" for="instruction">編集の指示</label>
-          <p id="instruction-guide" class="field-guide">入力済みの指示をそのまま送信できます。</p>
+          <p id="instruction-guide" class="field-guide">そのまま送るか、好きな指示に書き換えられます。</p>
           <textarea id="instruction" name="instruction" rows="4" aria-describedby="instruction-guide character-count" autocomplete="off" required disabled></textarea>
           <div class="form-actions">
-            <button class="send-button" id="send" type="submit" disabled>送信</button>
+            <button class="send-button" id="send" type="submit" disabled>変更する</button>
             <span class="character-count" id="character-count">0 / 300文字</span>
           </div>
-          <p id="status" class="status" role="status"></p>
-          <p class="api-note">自由入力には OpenAI API を使用します。</p>
+          <p id="status" class="status" role="status" aria-atomic="true"></p>
+          <p class="api-note">見本は用意済みです。自由入力は OpenAI が編集します。</p>
         </form>
       </section>
 
-      <section class="preview" aria-labelledby="preview-label">
-        <div class="preview-header">
-          <h2 id="preview-label">掲示板プレビュー</h2>
-          <div class="comparison" id="comparison" role="group" aria-label="プレビューの表示" hidden>
-            <button id="show-before" type="button" aria-pressed="false">最初の状態</button>
-            <button id="show-after" type="button" aria-pressed="true">更新後</button>
+      <section class="preview" id="preview" aria-labelledby="preview-label" aria-busy="true">
+        <div class="preview-toolbar">
+          <div class="preview-heading">
+            <h2 id="preview-label" tabindex="-1">プレビュー</h2>
+            <button id="edit-jump" class="edit-jump" type="button" hidden>指示を書く</button>
+          </div>
+          <div class="preview-controls" id="preview-controls" hidden>
+            <div class="page-picker" id="page-picker" hidden>
+              <label class="screen-reader-only" for="page-select">表示するページ</label>
+              <select id="page-select"></select>
+            </div>
+            <div class="comparison" id="comparison" role="group" aria-label="変更前後の表示" hidden>
+              <button id="show-before" type="button" aria-pressed="false">変更前</button>
+              <button id="show-after" type="button" aria-pressed="true">変更後</button>
+            </div>
           </div>
         </div>
-        <article class="board" id="board" aria-busy="true">
-          <header class="board-header">
-            <p class="board-name" id="board-name"></p>
-            <h3 id="board-title">まちの掲示板</h3>
-            <p class="board-intro" id="board-intro"></p>
-          </header>
-          <div class="notice-area">
-            <ul id="notices" class="notices" role="list" aria-label="お知らせ"></ul>
-          </div>
-        </article>
+        <div class="preview-surface">
+          <iframe id="preview-frame" title="見本サイトのプレビュー" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        </div>
       </section>
     </div>
     <noscript><p class="status status-error">デモを使うにはJavaScriptを有効にしてください。</p></noscript>

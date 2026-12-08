@@ -1,0 +1,30 @@
+{
+  "instruction": "掲示板を週末の読みものに変えて。図書室を写真付きの巻頭特集にして、開室時間と場所は別ページへ。公園清掃と花壇のお知らせはトップの下に横並びで。",
+  "original": {
+    "name": "ひだまり町",
+    "css": "* { box-sizing: border-box; }\nbody { margin: 0; background: #fff; color: #27382e; font: 16px/1.7 system-ui, sans-serif; }\nheader { border-top: 6px solid #496952; border-bottom: 1px solid #d4ddd3; background: #f1f5ef; padding: 26px 7%; }\nheader p { margin: 0; }\n.town { color: #496952; font-size: .83rem; font-weight: 700; }\nh1 { margin: 5px 0; font-size: clamp(29px, 6vw, 40px); line-height: 1.35; }\nmain { padding: 4px 7% 22px; }\narticle { padding: 17px 0; border-bottom: 1px solid #d4ddd3; }\narticle:last-child { border-bottom: 0; }\nh2 { margin: 0 0 2px; font-size: 1.02rem; }\narticle p { margin: 0; font-size: .91rem; }",
+    "pages": [
+      {
+        "slug": "home",
+        "title": "まちの掲示板",
+        "html": "<header>\n  <p class=\"town\">ひだまり町</p>\n  <h1>まちの掲示板</h1>\n  <p>行事や施設の開室日など、まちのお知らせをまとめています。</p>\n</header>\n<main>\n  <article><h2>日曜の公園清掃</h2><p>日曜の朝9時に、ひだまり公園の入口に集合してください。</p></article>\n  <article><h2>図書室の開室日</h2><p>土曜の午後1時から4時まで、集会所の図書室を開けます。</p></article>\n  <article><h2>花壇の水やり当番</h2><p>今月の当番表を、集会所の入口に掲示しました。</p></article>\n</main>"
+      }
+    ]
+  },
+  "example": {
+    "name": "ひだまり週末手帖",
+    "css": ":root { --ink: #26392d; --paper: #faf7ef; --rule: #c7c7b7; --rust: #9d432b; }\n* { box-sizing: border-box; }\nbody { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.65 system-ui, sans-serif; }\nh1, h2, h3, .mast-title { font-family: \"Yu Mincho\", \"Hiragino Mincho ProN\", serif; }\nh1, h2, h3, p, figure { margin: 0; }\na { color: inherit; text-underline-offset: .25em; }\na:focus-visible { outline: 3px solid #b55828; outline-offset: 3px; }\n.masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 5%; border-top: 4px solid var(--ink); border-bottom: 1px solid var(--rule); }\n.mast-title { font-size: clamp(17px, 3.3vw, 24px); font-weight: 700; text-decoration: none; }\nnav { display: flex; gap: 15px; font-size: .78rem; }\n.feature { display: grid; grid-template-columns: 1.05fr 1fr; align-items: stretch; margin: 22px 5% 26px; }\n.feature-copy { align-self: center; padding: 10px 14px 12px 0; }\n.kicker { color: var(--rust); font-size: .78rem; font-weight: 750; letter-spacing: .12em; }\nh1 { margin: 8px 0 12px; font-size: clamp(1.9rem, 5.7vw, 3.1rem); line-height: 1.25; letter-spacing: -.045em; }\n.lead { max-width: 28em; font-size: .9rem; }\n.read { display: inline-block; margin-top: 14px; color: var(--rust); font-size: .86rem; font-weight: 700; }\n.feature figure { min-height: 225px; }\n.feature img { display: block; width: 100%; height: 100%; max-height: 335px; object-fit: cover; object-position: 64% center; }\n.news { margin: 0 5% 26px; }\n.news h2 { border-bottom: 2px solid var(--ink); padding-bottom: 6px; font-size: 1.12rem; }\n.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding-top: 13px; }\n.columns article + article { border-left: 1px solid var(--rule); padding-left: 20px; }\nh3 { font-size: 1.02rem; }\n.columns p { font-size: .85rem; }\n.inside { max-width: 760px; margin: 0 auto; padding: 22px 6% 28px; }\n.back { display: inline-block; margin-bottom: 14px; font-size: .82rem; }\ndl { margin: 18px 0 0; border-top: 2px solid var(--ink); }\n.fact { display: grid; grid-template-columns: 7em 1fr; gap: 12px; border-bottom: 1px solid var(--rule); padding: 12px 0; }\ndt { font-weight: 700; }\ndd { margin: 0; }\n@media (max-width: 520px) {\n  .feature { grid-template-columns: 1fr; gap: 12px; margin-top: 14px; margin-bottom: 18px; }\n  .feature-copy { padding: 0; }\n  .feature figure { min-height: 0; }\n  .feature img { height: clamp(135px, 42vw, 205px); }\n  h1 { margin: 4px 0 7px; }\n  .read { margin-top: 7px; }\n  .columns { gap: 12px; }\n  .columns article + article { padding-left: 12px; }\n}\n@media (max-width: 340px) {\n  .masthead { flex-wrap: wrap; }\n  .columns { grid-template-columns: 1fr; }\n  .columns article + article { border-left: 0; padding-left: 0; }\n}",
+    "pages": [
+      {
+        "slug": "home",
+        "title": "今週末",
+        "html": "<header class=\"masthead\">\n  <a class=\"mast-title\" href=\"home.html\">ひだまり週末手帖</a>\n  <nav aria-label=\"誌面\"><a href=\"home.html\">今週末</a><a href=\"library.html\">図書室案内</a></nav>\n</header>\n<main>\n  <section class=\"feature\">\n    <div class=\"feature-copy\">\n      <p class=\"kicker\">今週の特集</p>\n      <h1>土曜の午後、<br>町の図書室へ。</h1>\n      <p class=\"lead\">窓辺で、気になる一冊を開いてみませんか。</p>\n      <a class=\"read\" href=\"library.html\">開室時間と場所を見る →</a>\n    </div>\n    <figure><img src=\"assets/library.webp\" width=\"1200\" height=\"675\" alt=\"午後の光が差す図書室の窓と、木の机に開いた本\"></figure>\n  </section>\n  <section class=\"news\">\n    <h2>町からのお知らせ</h2>\n    <div class=\"columns\">\n      <article><h3>日曜の公園清掃</h3><p>朝9時に、ひだまり公園の入口に集合してください。</p></article>\n      <article><h3>花壇の水やり当番</h3><p>今月の当番表を、集会所の入口に掲示しました。</p></article>\n    </div>\n  </section>\n</main>"
+      },
+      {
+        "slug": "library",
+        "title": "図書室案内",
+        "html": "<header class=\"masthead\">\n  <a class=\"mast-title\" href=\"home.html\">ひだまり週末手帖</a>\n  <nav aria-label=\"誌面\"><a href=\"home.html\">今週末</a><a href=\"library.html\">図書室案内</a></nav>\n</header>\n<main class=\"inside\">\n  <a class=\"back\" href=\"home.html\">← 今週末の特集に戻る</a>\n  <p class=\"kicker\">利用案内</p>\n  <h1>集会所の図書室</h1>\n  <p>土曜日の午後、町の集会所で本を読めます。</p>\n  <dl>\n    <div class=\"fact\"><dt>開室時間</dt><dd>土曜の午後1時から4時まで</dd></div>\n    <div class=\"fact\"><dt>場所</dt><dd>ひだまり町の集会所内</dd></div>\n  </dl>\n</main>"
+      }
+    ]
+  }
+}

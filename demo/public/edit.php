@@ -67,7 +67,7 @@ function validateSite(mixed $value): ?array
     ];
 }
 
-function readRequest(): array
+function readJsonRequest(array $fields, int $maxBytes): \stdClass
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         header('Allow: POST');
@@ -87,20 +87,26 @@ function readRequest(): array
     if ($mediaType !== 'application/json') {
         throw new DemoError('編集内容を JSON で送信してください。', 415);
     }
-    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_REQUEST_BYTES) {
+    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBytes) {
         throw new DemoError('編集内容が長すぎます。内容を短くしてお試しください。', 413);
     }
-    $body = file_get_contents('php://input', false, null, 0, MAX_REQUEST_BYTES + 1);
-    if ($body === false || strlen($body) > MAX_REQUEST_BYTES) {
+    $body = file_get_contents('php://input', false, null, 0, $maxBytes + 1);
+    if ($body === false || strlen($body) > $maxBytes) {
         throw new DemoError('編集内容が長すぎます。内容を短くしてお試しください。', 413);
     }
     $request = json_decode($body, false, 12);
-    if (!requiredFields($request, ['instruction', 'site'])) {
+    if (!requiredFields($request, $fields)) {
         throw new DemoError('編集指示と現在のサイトを読み取れませんでした。', 400);
     }
     if (!validText($request->instruction, MAX_INSTRUCTION)) {
         throw new DemoError('編集指示を1〜300文字で入力してください。', 400);
     }
+    return $request;
+}
+
+function readRequest(): array
+{
+    $request = readJsonRequest(['instruction', 'site'], MAX_REQUEST_BYTES);
     $site = validateSite($request->site);
     if ($site === null) {
         throw new DemoError('現在のサイトを読み取れませんでした。元のサイトに戻してお試しください。', 400);
@@ -252,7 +258,7 @@ function providerPayload(string $instruction, array $site): array
     ];
 }
 
-function parseProviderResult(string $body): array
+function readProviderOutput(string $body): mixed
 {
     $response = json_decode($body, false, 20);
     if (($response->status ?? null) !== 'completed' || !is_array($response->output ?? null)) {
@@ -273,14 +279,19 @@ function parseProviderResult(string $body): array
             }
         }
     }
-    $site = validateSite(json_decode($json, false, 12));
+    return json_decode($json, false, 12);
+}
+
+function parseProviderResult(string $body): array
+{
+    $site = validateSite(readProviderOutput($body));
     if ($site === null) {
         throw new DemoError(INVALID_RESULT, 502);
     }
     return $site;
 }
 
-function editWithOpenAi(string $instruction, array $site, string $directory, string $key): array
+function requestOpenAi(array $payload, string $directory, string $key, int $timeout, int $maxResponseBytes): string
 {
     if (!function_exists('curl_init')) {
         throw new DemoError(SERVICE_UNAVAILABLE, 503);
@@ -289,15 +300,15 @@ function editWithOpenAi(string $instruction, array $site, string $directory, str
     $body = '';
     if ($request === false || !curl_setopt_array($request, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(providerPayload($instruction, $site), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
         CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 25,
+        CURLOPT_TIMEOUT => $timeout,
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-            if (strlen($body) + strlen($chunk) > 65536) {
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, $maxResponseBytes): int {
+            if (strlen($body) + strlen($chunk) > $maxResponseBytes) {
                 return 0;
             }
             $body .= $chunk;
@@ -317,10 +328,15 @@ function editWithOpenAi(string $instruction, array $site, string $directory, str
     if (curl_getinfo($request, CURLINFO_RESPONSE_CODE) !== 200) {
         throw new DemoError(SERVICE_UNAVAILABLE, 502);
     }
-    return parseProviderResult($body);
+    return $body;
 }
 
-function runEndpoint(): void
+function editWithOpenAi(string $instruction, array $site, string $directory, string $key): array
+{
+    return parseProviderResult(requestOpenAi(providerPayload($instruction, $site), $directory, $key, 25, 65536));
+}
+
+function runJsonEndpoint(callable $handleRequest): void
 {
     ini_set('display_errors', '0');
     ini_set('zend.exception_ignore_args', '1');
@@ -328,16 +344,7 @@ function runEndpoint(): void
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
     try {
-        [$instruction, $site] = readRequest();
-        $sample = sampleSite($instruction, $site);
-        if ($sample !== null) {
-            $result = ['site' => $sample, 'source' => 'sample'];
-        } else {
-            $directory = privateDirectory();
-            $site = editWithOpenAi($instruction, $site, $directory, readKey($directory));
-            $result = ['site' => $site, 'source' => 'openai'];
-        }
-        echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        echo json_encode($handleRequest(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     } catch (DemoError $error) {
         http_response_code($error->getCode());
         echo json_encode(['error' => $error->getMessage()], JSON_UNESCAPED_UNICODE);
@@ -347,6 +354,19 @@ function runEndpoint(): void
     }
 }
 
-if (PHP_SAPI !== 'cli') {
+function runEndpoint(): void
+{
+    runJsonEndpoint(static function (): array {
+        [$instruction, $site] = readRequest();
+        $sample = sampleSite($instruction, $site);
+        if ($sample !== null) {
+            return ['site' => $sample, 'source' => 'sample'];
+        }
+        $directory = privateDirectory();
+        return ['site' => editWithOpenAi($instruction, $site, $directory, readKey($directory)), 'source' => 'openai'];
+    });
+}
+
+if (PHP_SAPI !== 'cli' && !defined(__NAMESPACE__ . '\\COMPOSE_ENDPOINT')) {
     runEndpoint();
 }
