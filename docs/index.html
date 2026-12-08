@@ -3,86 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Claudeに頼むだけで、サイトの文章や写真が変わる無料のCMS。管理画面もサーバーの手入れもいりません。">
+  <meta name="description" content="38898 Agent CMSは、Claudeに頼んでサイトを作成・更新できる無料のCMSです。">
   <link rel="canonical" href="https://cum38898.github.io/agent-cms/">
   <link rel="stylesheet" href="./site.css">
   <link rel="icon" href="data:,">
-  <title>38898 Agent CMS — 頼むだけで、サイトが変わる</title>
+  <script src="./start.js" defer></script>
+  <title>38898 Agent CMS — 頼むだけで、サイトが変わる。</title>
 </head>
 <body class="home">
   <a class="skip-link" href="#main">本文へ移動</a>
   <header class="site-header">
     <div class="shell header-inner">
       <a class="wordmark" href="./" aria-current="page">38898 Agent CMS</a>
-      <nav aria-label="サイトの案内">
-        <a href="./theme-spec/">テーマ仕様</a>
-        <a href="https://github.com/cum38898/agent-cms">GitHub</a>
-      </nav>
+      <a class="license" href="https://github.com/cum38898/agent-cms/blob/main/LICENSE-SCOPE.md">本体無料 · CC0</a>
     </div>
   </header>
 
-  <main id="main" tabindex="-1">
-    <section class="hero">
-      <div class="shell hero-inner">
-        <div class="hero-copy">
-          <h1>頼むだけで、<br>サイトが変わる。</h1>
-          <p class="lead">文章も写真も、Claudeに話しかけて直す。</p>
-          <ul class="perks" aria-label="特長">
-            <li>管理画面なし</li>
-            <li>サーバーの手入れなし</li>
-            <li>いつでも元に戻せる</li>
-          </ul>
-          <div class="actions">
-            <a class="button button-primary" href="https://github.com/cum38898/agent-cms/releases/latest/download/agent-cms.zip">無料でダウンロード</a>
-            <a class="button button-secondary" href="https://themes.cum38898.info/agent-cms/">テーマを選ぶ</a>
-          </div>
-        </div>
+  <main class="home-main" id="main" tabindex="-1">
+    <div class="shell start-panel">
+      <h1>頼むだけで、<br>サイトが変わる。</h1>
+      <section class="setup" id="start" tabindex="-1" aria-labelledby="setup-title">
+        <h2 id="setup-title">はじめに用意するもの</h2>
+        <ol class="setup-list">
+          <li>
+            <a href="https://claude.com/ja/download">Claude Desktopをインストールする</a>
+            <p>「Code」が使える有料プランでログインします。</p>
+          </li>
+          <li>
+            <a href="https://app.netlify.com/signup">Netlifyアカウントを用意する</a>
+            <p>公開先です。登録済みならそのまま使えます。</p>
+          </li>
+        </ol>
+      </section>
+      <div class="start-controls">
+        <button class="start-action" id="copy-request" type="button" hidden>Claudeへの依頼をコピー</button>
+        <details id="manual-request">
+          <summary class="start-action">Claudeへの依頼を開く</summary>
+          <textarea id="request-text" aria-label="Claudeに貼り付ける依頼文" readonly rows="7">この作業フォルダに38898 Agent CMSを用意してください。公式の配布ZIPは https://github.com/cum38898/agent-cms/releases/latest/download/agent-cms.zip です。すでに本体や原稿がある場合はそれを生かし、同梱のCLAUDE.mdに沿って進めてください。
 
-        <figure class="chat" aria-label="Claudeとの会話の例">
-          <figcaption>会話の例</figcaption>
-          <ol class="chat-log">
-            <li class="msg msg-you"><span class="sr-only">あなた：</span>営業時間を19時までに変えて。</li>
-            <li class="msg msg-claude">
-              <span class="who">Claude</span>
-              変えました。公開前のプレビューです。
-              <span class="mini" aria-hidden="true">
-                <span class="mini-bar"><i></i><i></i><i></i><b>プレビュー</b></span>
-                <span class="mini-body">
-                  <span class="mini-title">見本のカフェ</span>
-                  <span class="mini-row">営業時間　11:00 – <mark>19:00</mark></span>
-                </span>
-              </span>
-            </li>
-            <li class="msg msg-you"><span class="sr-only">あなた：</span>いいね。公開して。</li>
-            <li class="msg msg-claude msg-done"><span class="who">Claude</span>公開しました。</li>
-          </ol>
-        </figure>
+本体を用意したら、手元でプレビューを見せてください。テーマがあればそれを使い、なければ同梱のTHEME-SPEC.mdの「動かせる最小例」で見本を用意してください。
+
+テーマが未定なら、見本を見たあとで、どんなサイトを作りたいか私に聞いて一緒にテーマを選んでください。公開は私が頼んだときに、私のNetlifyアカウントでお願いします。</textarea>
+        </details>
+        <p id="copy-status" role="status">「Code」でサイト用フォルダを開き、依頼文を貼り付けます。</p>
       </div>
-    </section>
-
-    <section class="shell steps-section" id="start" aria-labelledby="start-title">
-      <h2 id="start-title">はじめ方は、3つだけ。</h2>
-      <ol class="steps">
-        <li><strong>テーマを置く</strong><span>CMSと同じフォルダへ</span></li>
-        <li><strong>「プレビューして」</strong><span>手元で確かめる</span></li>
-        <li><strong>「公開して」</strong><span>自分のNetlifyへ</span></li>
-      </ol>
-      <p class="needs"><span>用意するもの</span>Claude Desktop・Netlifyのアカウント・テーマ</p>
-    </section>
-
-    <section class="maker" aria-label="テーマを作る方へ">
-      <div class="shell maker-inner">
-        <p>テーマを作る方へ</p>
-        <a href="./theme-spec/">仕様と最小例を読む</a>
-      </div>
-    </section>
+    </div>
   </main>
 
   <footer class="site-footer">
-    <div class="shell footer-inner">
-      <span>38898 Agent CMS</span>
-      <span>v0.1.0 · CMS本体は無料（CC0）</span>
-    </div>
+    <nav class="shell footer-inner" aria-label="配布先と資料">
+      <a href="https://github.com/cum38898/agent-cms/releases/latest/download/agent-cms.zip">本体ZIP</a>
+      <a href="./theme-spec/">テーマ制作仕様</a>
+      <a href="https://github.com/cum38898/agent-cms">GitHub</a>
+      <a href="https://themes.cum38898.info/agent-cms/">38898 THEMES</a>
+    </nav>
   </footer>
 </body>
 </html>
