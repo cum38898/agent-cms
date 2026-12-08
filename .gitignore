@@ -3,6 +3,8 @@
 .netlify/
 node_modules/
 public/
+!/demo/public/
+openai-api-key.txt
 dist/
 theme/
 content/

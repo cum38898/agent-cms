@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="日本語の指示を送って、架空のまちの掲示板を更新するCMS体験デモです。">
+  <title>掲示板を更新する見本サイト | 指示待ちCMS</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./demo.css">
+  <script src="./demo.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div class="shell page-header-inner">
+      <a class="demo-name" href="https://cum38898.github.io/agent-cms/" aria-label="38898 Agent CMSの配布ページ">38898 Agent CMS</a>
+      <button class="reset-button" id="reset" type="button" disabled>最初から</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1>掲示板を更新してみる</h1>
+    </div>
+
+    <div class="workspace">
+      <section class="editor" aria-labelledby="instruction-label">
+        <form id="edit-form" novalidate>
+          <label id="instruction-label" for="instruction">編集の指示</label>
+          <p id="instruction-guide" class="field-guide">入力済みの指示をそのまま送信できます。</p>
+          <textarea id="instruction" name="instruction" rows="4" aria-describedby="instruction-guide character-count" autocomplete="off" required disabled></textarea>
+          <div class="form-actions">
+            <button class="send-button" id="send" type="submit" disabled>送信</button>
+            <span class="character-count" id="character-count">0 / 300文字</span>
+          </div>
+          <p id="status" class="status" role="status"></p>
+          <p class="api-note">自由入力には OpenAI API を使用します。</p>
+        </form>
+      </section>
+
+      <section class="preview" aria-labelledby="preview-label">
+        <div class="preview-header">
+          <h2 id="preview-label">掲示板プレビュー</h2>
+          <div class="comparison" id="comparison" role="group" aria-label="プレビューの表示" hidden>
+            <button id="show-before" type="button" aria-pressed="false">最初の状態</button>
+            <button id="show-after" type="button" aria-pressed="true">更新後</button>
+          </div>
+        </div>
+        <article class="board" id="board" aria-busy="true">
+          <header class="board-header">
+            <p class="board-name" id="board-name"></p>
+            <h3 id="board-title">まちの掲示板</h3>
+            <p class="board-intro" id="board-intro"></p>
+          </header>
+          <div class="notice-area">
+            <ul id="notices" class="notices" role="list" aria-label="お知らせ"></ul>
+          </div>
+        </article>
+      </section>
+    </div>
+    <noscript><p class="status status-error">デモを使うにはJavaScriptを有効にしてください。</p></noscript>
+  </main>
+</body>
+</html>

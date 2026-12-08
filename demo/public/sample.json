@@ -1,0 +1,51 @@
+{
+  "instruction": "日曜の公園清掃は雨で中止。目立つように出して。",
+  "original": {
+    "name": "ひだまり町",
+    "title": "まちの掲示板",
+    "intro": "行事や施設の開室日など、まちのお知らせをまとめています。",
+    "accent": "#34604c",
+    "layout": "list",
+    "notices": [
+      {
+        "heading": "日曜の公園清掃",
+        "body": "日曜の朝9時に、ひだまり公園の入口に集合してください。",
+        "highlighted": false
+      },
+      {
+        "heading": "図書室の開室日",
+        "body": "土曜の午後1時から4時まで、集会所の図書室を開けます。",
+        "highlighted": false
+      },
+      {
+        "heading": "花壇の水やり当番",
+        "body": "今月の当番表を、集会所の入口に掲示しました。",
+        "highlighted": false
+      }
+    ]
+  },
+  "example": {
+    "name": "ひだまり町",
+    "title": "まちの掲示板",
+    "intro": "行事や施設の開室日など、まちのお知らせをまとめています。",
+    "accent": "#34604c",
+    "layout": "list",
+    "notices": [
+      {
+        "heading": "日曜の公園清掃は中止です",
+        "body": "雨のため、日曜の公園清掃は中止します。",
+        "highlighted": true
+      },
+      {
+        "heading": "図書室の開室日",
+        "body": "土曜の午後1時から4時まで、集会所の図書室を開けます。",
+        "highlighted": false
+      },
+      {
+        "heading": "花壇の水やり当番",
+        "body": "今月の当番表を、集会所の入口に掲示しました。",
+        "highlighted": false
+      }
+    ]
+  }
+}
