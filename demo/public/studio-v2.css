@@ -100,6 +100,33 @@ button:disabled { cursor: default; }
   font-weight: 760;
 }
 
+.instruction-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.blank-button {
+  padding: 4px 1px;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font-size: .82rem;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.blank-preview {
+  display: grid;
+  place-items: center;
+  min-height: clamp(220px, 40vh, 420px);
+  padding: 20px;
+  color: var(--muted);
+  font-size: .88rem;
+}
+
 .field-guide {
   margin-top: 4px;
   color: var(--muted);

@@ -6,14 +6,14 @@
   <meta name="description" content="日本語で指示を出して、見本サイトの文章やレイアウト、ページ構成を編集できるCMS体験デモです。">
   <title>サイトを編集してみる | 38898 Agent CMS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./studio-v2.css">
-  <script src="./studio-v2.js?rev=2" defer></script>
+  <link rel="stylesheet" href="./studio-v2.css?rev=3">
+  <script src="./studio-v2.js?rev=3" defer></script>
 </head>
 <body>
   <header class="page-header">
     <div class="shell page-header-inner">
       <a class="demo-name" href="https://cum38898.github.io/agent-cms/" aria-label="38898 Agent CMSの配布ページ">38898 Agent CMS</a>
-      <button class="reset-button" id="reset" type="button" disabled>最初から</button>
+      <button class="reset-button" id="reset" type="button" disabled>見本を最初から</button>
     </div>
   </header>
 
@@ -23,12 +23,15 @@
     <div class="workspace">
       <section class="editor" aria-labelledby="instruction-label">
         <form id="edit-form" novalidate>
-          <label id="instruction-label" for="instruction">編集の指示</label>
+          <div class="instruction-heading">
+            <label id="instruction-label" for="instruction">編集の指示</label>
+            <button id="blank-mode" class="blank-button" type="button" aria-pressed="false" disabled>白紙から作る</button>
+          </div>
           <p id="instruction-guide" class="field-guide">そのまま送るか、好きな指示に書き換えられます。</p>
           <textarea id="instruction" name="instruction" rows="4" aria-describedby="instruction-guide character-count" autocomplete="off" required disabled></textarea>
           <div class="form-actions">
             <button class="send-button" id="send" type="submit" disabled>変更する</button>
-            <span class="character-count" id="character-count">0 / 300文字</span>
+            <span class="character-count" id="character-count">0 / 3000文字</span>
           </div>
           <p id="status" class="status" role="status" aria-atomic="true"></p>
           <p class="api-note">見本は用意済みです。自由入力は OpenAI が編集します。</p>
@@ -53,6 +56,7 @@
           </div>
         </div>
         <div class="preview-surface">
+          <p class="blank-preview" id="blank-preview" hidden>新しいサイトがここに表示されます。</p>
           <iframe id="preview-frame" title="見本サイトのプレビュー" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
         </div>
       </section>

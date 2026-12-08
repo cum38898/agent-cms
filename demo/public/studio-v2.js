@@ -1,11 +1,13 @@
 "use strict";
 
-const maxInstructionLength = 300;
+const maxInstructionLength = 3000;
+const maxPages = 40;
 const maxSiteFieldBytes = 12 * 1024;
 const draftKey = "agent-cms.site.demo.v2";
 const legacyKey = "agent-cms.town-board.demo.v1";
 const home = "home";
 const slugPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const fragmentPattern = /^\p{L}[\p{L}\p{M}\p{N}_:-]{0,79}$/u;
 const photoPath = "assets/library.webp";
 const photoUrl = new URL(photoPath, window.location.href);
@@ -13,6 +15,7 @@ const canLoadPhoto = /^https?:$/.test(photoUrl.protocol) && photoUrl.origin === 
 const compactLayout = window.matchMedia("(max-width: 960px)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const encoder = new TextEncoder();
+const svgNamespace = "http://www.w3.org/2000/svg";
 
 const allowedTags = new Set((
   "a address article aside b bdi bdo blockquote br caption code dd del details dfn div dl dt em " +
@@ -33,7 +36,7 @@ const previewBaseStyles = `
   html { color-scheme: light; font-family: "Hiragino Sans", "Yu Gothic", YuGothic, Meiryo, system-ui, sans-serif; }
   body { margin: 0; line-height: 1.6; overflow-wrap: break-word; }
   *, *::before, *::after { box-sizing: border-box; }
-  img { max-width: 100%; height: auto; }
+  img, svg { max-width: 100%; height: auto; }
   :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 `;
 
@@ -42,6 +45,8 @@ const instruction = document.getElementById("instruction");
 const instructionGuide = document.getElementById("instruction-guide");
 const sendButton = document.getElementById("send");
 const resetButton = document.getElementById("reset");
+const blankButton = document.getElementById("blank-mode");
+const blankPreview = document.getElementById("blank-preview");
 const characterCount = document.getElementById("character-count");
 const statusMessage = document.getElementById("status");
 const preview = document.getElementById("preview");
@@ -56,11 +61,15 @@ const pageSelect = document.getElementById("page-select");
 const frame = document.getElementById("preview-frame");
 
 let starter;
+let artworkTags;
+let artworkAttrs;
 let currentSite;
 let previousSite;
 let preferredPage = home;
 let hasUpdated = false;
 let showingOriginal = false;
+let startingBlank = false;
+let retryTarget = null;
 let isSending = false;
 let frameDocument;
 let styledSite;
@@ -87,7 +96,7 @@ function isSlug(value) {
 
 function readSite(site) {
   if (!site || !isText(site.name, 1, 60) || !isSiteField(site.css) ||
-      !Array.isArray(site.pages) || site.pages.length < 1 || site.pages.length > 4) {
+      !Array.isArray(site.pages) || site.pages.length < 1 || site.pages.length > maxPages) {
     return null;
   }
   const pages = [];
@@ -175,6 +184,11 @@ function restoreDraft() {
     preferredPage = home;
   }
   showingOriginal = hasUpdated && saved?.showingOriginal === true;
+  startingBlank = Boolean(blankButton) && saved?.startingBlank === true;
+  const pending = saved?.retryTarget;
+  if (pending && typeof pending.instruction === "string" && typeof pending.blank === "boolean" && isSlug(pending.page)) {
+    retryTarget = pending;
+  }
   if (typeof saved?.instruction === "string") {
     instruction.value = saved.instruction;
   } else if (!saved && typeof legacy?.instruction === "string") {
@@ -192,6 +206,8 @@ function saveDraft() {
       hasUpdated,
       page: preferredPage,
       showingOriginal,
+      startingBlank,
+      retryTarget,
       instruction: instruction.value,
     }));
   } catch {
@@ -312,6 +328,30 @@ function copyAttributes(source, target) {
   }
 }
 
+function copyArtwork(node, depth = 0) {
+  const tag = artworkTags.get(node.localName.toLowerCase());
+  if (node.namespaceURI !== svgNamespace || !tag || depth > 32) {
+    return null;
+  }
+  const element = frameDocument.createElementNS(svgNamespace, tag);
+  for (const attr of node.attributes) {
+    const rule = artworkAttrs.get(attr.name.toLowerCase());
+    if (!attr.namespaceURI && rule && rule.pattern.test(attr.value)) {
+      element.setAttribute(rule.name, attr.value);
+    }
+  }
+  const hasText = ["title", "desc", "text", "tspan"].includes(tag);
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.ELEMENT_NODE) {
+      const drawing = copyArtwork(child, depth + 1);
+      if (drawing) element.append(drawing);
+    } else if (hasText && child.nodeType === Node.TEXT_NODE) {
+      element.append(frameDocument.createTextNode(child.data));
+    }
+  }
+  return element;
+}
+
 function copyPreviewChildren(source, target, context, depth = 0) {
   if (depth > 128) {
     return;
@@ -319,6 +359,11 @@ function copyPreviewChildren(source, target, context, depth = 0) {
   for (const node of source.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       target.append(frameDocument.createTextNode(node.data));
+      continue;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE && node.namespaceURI === svgNamespace && node.localName === "svg") {
+      const drawing = copyArtwork(node);
+      if (drawing) target.append(drawing);
       continue;
     }
     if (node.nodeType !== Node.ELEMENT_NODE || node.namespaceURI !== "http://www.w3.org/1999/xhtml" ||
@@ -351,9 +396,18 @@ function copyPreviewChildren(source, target, context, depth = 0) {
 }
 
 function renderPreview() {
-  if (!frameDocument || !starter) {
+  if (!starter) {
     return;
   }
+  if (blankPreview) blankPreview.hidden = !startingBlank;
+  frame.hidden = startingBlank;
+  if (startingBlank) {
+    previewControls.hidden = true;
+    editJump.hidden = true;
+    preview.removeAttribute("aria-busy");
+    return;
+  }
+  if (!frameDocument) return;
   const site = activeSite();
   const page = activePage(site);
   const pageChanged = frameDocument.body.dataset.page !== page.slug;
@@ -419,12 +473,17 @@ function updateForm() {
   instruction.disabled = !starter;
   instruction.readOnly = isSending;
   resetButton.disabled = !starter || isSending;
+  if (blankButton) {
+    blankButton.disabled = !starter || isSending;
+    blankButton.setAttribute("aria-pressed", String(startingBlank));
+    blankButton.textContent = startingBlank ? (hasUpdated ? "編集に戻る" : "見本に戻る") : "白紙から作る";
+  }
   sendButton.disabled = !starter || isSending || overLimit || !instruction.value.trim();
-  sendButton.textContent = isSending ? "変更中…" : "変更する";
-  instructionGuide.textContent = hasUpdated
+  sendButton.textContent = isSending ? "作業中…" : startingBlank ? "作る" : "変更する";
+  instructionGuide.textContent = startingBlank ? "作りたいサイトを自由に書いてください。" : hasUpdated
     ? "表示中のページを見ながら、続けて指示を出せます。"
     : "そのまま送るか、好きな指示に書き換えられます。";
-  instruction.placeholder = hasUpdated ? "次にどこを変えますか？" : "";
+  instruction.placeholder = startingBlank ? "どんなサイトを作りますか？" : hasUpdated ? "次にどこを変えますか？" : "";
 }
 
 function setStatus(message, isError = false) {
@@ -434,11 +493,15 @@ function setStatus(message, isError = false) {
 
 async function loadStarter() {
   try {
-    const response = await fetch("./starter.json", { headers: { Accept: "application/json" } });
-    if (!response.ok) {
-      throw new Error("Starter request failed");
-    }
-    const data = await response.json();
+    const [data, artwork] = await Promise.all(["./starter.json", "./artwork.json"].map(async (path) => {
+      const response = await fetch(path, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Demo resource unavailable");
+      return response.json();
+    }));
+    artworkTags = new Map(artwork.elements.map((name) => [name.toLowerCase(), name]));
+    artworkAttrs = new Map(Object.entries(artwork.attributes).map(([name, kind]) => [
+      name.toLowerCase(), { name, pattern: new RegExp("^(?:" + artwork.patterns[kind] + ")$", "u") },
+    ]));
     const original = readSite(data?.original);
     if (!original || !isText(data?.instruction, 1, maxInstructionLength)) {
       throw new Error("Invalid starter");
@@ -454,32 +517,73 @@ async function loadStarter() {
   }
 }
 
+async function sendEdit(payload) {
+  const deadline = Date.now() + 125000;
+  let retriedConnection = false;
+  const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  while (Date.now() < deadline) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), Math.min(65000, deadline - Date.now()));
+    let response;
+    let result;
+    try {
+      response = await fetch("./compose.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: payload,
+        signal: controller.signal,
+      });
+      result = await response.json();
+    } catch {
+      if (retriedConnection) break;
+      retriedConnection = true;
+      setStatus("通信が途切れました。同じ指示の結果を確認しています…");
+      await wait(1000);
+      continue;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+    if (response.status === 409 && response.headers.has("Retry-After")) {
+      const seconds = Number(response.headers.get("Retry-After")) || 2;
+      setStatus("同じ指示の結果を待っています…");
+      await wait(Math.max(1, Math.min(5, seconds)) * 1000);
+      continue;
+    }
+    if (!response.ok || typeof result?.error === "string") {
+      throw new Error(result?.error || "変更できませんでした。もう一度送信してください。");
+    }
+    return result;
+  }
+  throw new Error("結果を受け取れませんでした。同じ指示をもう一度送れます。");
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sendButton.disabled) {
     return;
   }
-  const displayedPage = activePage(activeSite()).slug;
-  const requestedPage = currentSite.pages.some(({ slug }) => slug === displayedPage) ? displayedPage : home;
+  const text = instruction.value.trim();
+  const displayedPage = startingBlank ? home : activePage(activeSite()).slug;
+  const sameAttempt = retryTarget?.instruction === text && retryTarget.blank === startingBlank;
+  const selected = sameAttempt ? retryTarget.page : displayedPage;
+  const requestedPage = !startingBlank && currentSite.pages.some(({ slug }) => slug === selected) ? selected : home;
+  const requestId = sameAttempt && requestIdPattern.test(retryTarget.requestId)
+    ? retryTarget.requestId : globalThis.crypto?.randomUUID?.();
+  retryTarget = { instruction: text, page: requestedPage, blank: startingBlank, requestId };
+  saveDraft();
   if (document.activeElement === instruction && compactLayout.matches) {
     instruction.blur();
   }
   isSending = true;
   updateForm();
-  setStatus("サイトを変更しています…");
-
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 55000);
+  setStatus(startingBlank ? "サイトを作っています…" : "サイトを変更しています…");
   try {
-    const response = await fetch("./compose.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ instruction: instruction.value.trim(), site: currentSite, page: requestedPage }),
-      signal: controller.signal,
-    });
-    const result = await response.json();
-    if (!response.ok || typeof result?.error === "string") {
-      setStatus(result?.error || "変更できませんでした。もう一度送信してください。", true);
+    const payload = { instruction: text, site: startingBlank ? null : currentSite, page: requestedPage, requestId };
+    const result = await sendEdit(JSON.stringify(payload));
+    if (result?.source === "unchanged") {
+      retryTarget = null;
+      saveDraft();
+      setStatus("サイトの内容は同じです。変えたいところを指示できます。");
       return;
     }
     const site = readSite(result?.site);
@@ -488,15 +592,19 @@ form.addEventListener("submit", async (event) => {
       return;
     }
     if (JSON.stringify(site) === JSON.stringify(currentSite)) {
+      retryTarget = null;
+      saveDraft();
       setStatus("プレビューは同じです。変えたい箇所や見せ方を指定できます。");
       return;
     }
 
     previousSite = currentSite;
     currentSite = site;
-    preferredPage = activePage(currentSite).slug;
+    preferredPage = startingBlank || result.operation === "create" ? home : activePage(currentSite).slug;
     hasUpdated = true;
     showingOriginal = false;
+    startingBlank = false;
+    retryTarget = null;
     instruction.value = "";
     saveDraft();
     renderPreview();
@@ -505,19 +613,31 @@ form.addEventListener("submit", async (event) => {
       previewHeading.focus({ preventScroll: true });
       preview.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" });
     }
-  } catch {
-    setStatus("変更できませんでした。通信を確認して、もう一度送信してください。", true);
+  } catch (error) {
+    setStatus(error.message || "変更できませんでした。同じ指示をもう一度送れます。", true);
   } finally {
-    window.clearTimeout(timeout);
     isSending = false;
     updateForm();
   }
 });
 
 instruction.addEventListener("input", () => {
+  if (retryTarget?.instruction !== instruction.value.trim()) retryTarget = null;
   updateForm();
   saveDraft();
   setStatus("");
+});
+
+blankButton?.addEventListener("click", () => {
+  startingBlank = !startingBlank;
+  retryTarget = null;
+  if (startingBlank && instruction.value === starter.instruction) instruction.value = "";
+  if (!startingBlank && !hasUpdated && !instruction.value) instruction.value = starter.instruction;
+  saveDraft();
+  renderPreview();
+  updateForm();
+  setStatus("");
+  instruction.focus();
 });
 
 resetButton.addEventListener("click", () => {
@@ -526,6 +646,8 @@ resetButton.addEventListener("click", () => {
   preferredPage = home;
   hasUpdated = false;
   showingOriginal = false;
+  startingBlank = false;
+  retryTarget = null;
   instruction.value = starter.instruction;
   saveDraft();
   renderPreview();

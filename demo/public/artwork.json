@@ -1,0 +1,34 @@
+{
+  "elements": [
+    "svg", "g", "defs", "title", "desc", "rect", "circle", "ellipse", "line", "path",
+    "polyline", "polygon", "text", "tspan", "linearGradient", "radialGradient", "stop", "clipPath"
+  ],
+  "attributes": {
+    "id": "id", "class": "words", "role": "words", "aria-label": "label", "aria-labelledby": "words",
+    "aria-describedby": "words", "aria-hidden": "words", "viewBox": "numbers", "preserveAspectRatio": "words",
+    "x": "length", "y": "length", "dx": "length", "dy": "length", "x1": "length", "y1": "length",
+    "x2": "length", "y2": "length", "width": "length", "height": "length",
+    "cx": "length", "cy": "length", "r": "length", "rx": "length", "ry": "length", "fx": "length", "fy": "length",
+    "d": "path", "points": "numbers", "pathLength": "length", "transform": "transform",
+    "fill": "paint", "fill-rule": "words", "fill-opacity": "length",
+    "stroke": "paint", "stroke-width": "length", "stroke-opacity": "length",
+    "stroke-linecap": "words", "stroke-linejoin": "words", "stroke-dasharray": "numbers", "stroke-dashoffset": "length",
+    "opacity": "length", "vector-effect": "words", "clip-path": "fragment", "clip-rule": "words", "clipPathUnits": "words",
+    "gradientUnits": "words", "gradientTransform": "transform", "spreadMethod": "words",
+    "offset": "length", "stop-color": "paint", "stop-opacity": "length", "text-anchor": "words",
+    "dominant-baseline": "words", "font-family": "family", "font-size": "length", "font-weight": "words",
+    "letter-spacing": "length"
+  },
+  "patterns": {
+    "id": "[A-Za-z][A-Za-z0-9_.:-]{0,79}",
+    "words": "[A-Za-z0-9_ :-]{1,240}",
+    "label": "[^<>\\x00-\\x1f\\x7f]{1,240}",
+    "length": "[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?(?:%|px|em|rem)?",
+    "numbers": "(?:none|[0-9eE%+.,\\s-]+)",
+    "path": "[MmZzLlHhVvCcSsQqTtAaEe0-9+.,\\s-]+",
+    "transform": "(?:(?:matrix|translate|scale|rotate|skewX|skewY)\\s*\\([0-9eE+.,\\s-]+\\)[,\\s]*)+",
+    "paint": "(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]+|(?:rgba?|hsla?)\\([0-9.,+%/\\s-]+\\)|var\\(--[A-Za-z][A-Za-z0-9_-]*\\)|url\\(#[A-Za-z][A-Za-z0-9_.:-]{0,79}\\))",
+    "fragment": "(?:none|url\\(#[A-Za-z][A-Za-z0-9_.:-]{0,79}\\))",
+    "family": "[\\p{L}\\p{N} ,'\"_-]{1,160}"
+  }
+}
