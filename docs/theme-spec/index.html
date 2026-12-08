@@ -1,0 +1,254 @@
+<!doctype html>
+<!-- Generated from THEME-SPEC.md by tools/build-pages.py. -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="38898 Agent CMSのテーマ仕様。テーマの構成、ビルド、ローカルプレビュー、Netlifyへの公開、スマートフォン編集の実装を説明します。">
+  <link rel="canonical" href="https://cum38898.github.io/agent-cms/theme-spec/">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="icon" href="data:,">
+  <title>テーマ制作仕様 | 38898 Agent CMS</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="../">38898 Agent CMS</a>
+      <nav aria-label="サイトの案内">
+        <a href="../#start">使い方</a>
+        <a href="./" aria-current="page">テーマ仕様</a>
+        <a href="https://github.com/cum38898/agent-cms">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell spec-page" id="main" tabindex="-1">
+    <h1 class="spec-title">テーマ制作仕様</h1>
+    <div class="spec-layout">
+      <nav class="spec-toc" aria-labelledby="contents-label">
+        <p id="contents-label">目次</p>
+        <ul>
+          <li><a href="#ファイルの配置と配布">ファイルの配置と配布</a></li>
+          <li><a href="#themethemejson">theme/theme.json</a></li>
+          <li><a href="#ビルドと変更履歴">ビルドと変更履歴</a></li>
+          <li><a href="#ローカルプレビューと公開関数">ローカルプレビューと公開関数</a></li>
+          <li><a href="#スマートフォンのclaudeからの編集">スマートフォンのClaudeからの編集</a></li>
+          <li><a href="#動かせる最小例">動かせる最小例</a></li>
+        </ul>
+      </nav>
+      <article class="spec-content" aria-label="仕様本文">
+<p>38898 Agent CMS のテーマは、デザイン、原稿の形式、原稿からページを作る処理を定義します。CMS本体が、初期化、ローカルプレビュー、変更履歴、復元、利用者のNetlifyへの公開を担当します。テーマには、予約フォームなどの公開関数や、スマートフォンのClaudeから編集できるページも追加できます。</p>
+<h2 id="ファイルの配置と配布">ファイルの配置と配布</h2>
+<p>CMS本体を展開したサイトフォルダに、テーマ作者が用意した <code>theme/</code> と、テーマが使う初期原稿の <code>content/</code> を置きます。各パスはサイトフォルダを起点とします。</p>
+<table>
+<thead>
+<tr>
+<th scope="col">場所</th>
+<th scope="col">内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>theme/theme.json</code></td>
+<td>必須のマニフェスト</td>
+</tr>
+<tr>
+<td><code>theme/</code></td>
+<td>ビルドモジュール、テンプレート、CSS、テーマ独自の関数など</td>
+</tr>
+<tr>
+<td><code>content/</code></td>
+<td>編集する初期原稿や画像。配置、形式、項目名はテーマが決めます</td>
+</tr>
+<tr>
+<td><code>theme/CLAUDE.md</code></td>
+<td>Claudeが利用者の依頼を反映するためのテーマ別手順。原稿の場所、変更できる項目、値の例、依存関係の準備、確認方法を記載できます</td>
+</tr>
+<tr>
+<td><code>public/</code></td>
+<td>CMSがビルドで生成する公開用ファイル</td>
+</tr>
+</tbody>
+</table>
+<p>テーマ単体の配布ZIPには <code>theme/</code> と必要な <code>content/</code> を収録すると、利用者がCMS本体の直下に展開できます。Node.js 24以上を使用します。ローカルのビルドやプレビューにnpm依存がある場合は、<code>theme/package.json</code> と必要に応じてロックファイルを同梱し、<code>npm ci</code> または <code>npm install</code> を <code>theme/</code> で実行する手順を案内します。CMS本体はローカルの <code>init</code>、<code>build</code>、<code>preview</code> でテーマの依存を自動インストールしません。</p>
+<p>配布物は編集元と初期素材から作ります。<code>public/</code> は初期化時に生成します。<code>.cms/</code> の作業履歴・実行データ・接続キー、<code>.netlify/</code> のサイトの紐付け、<code>.cms-tools/</code> のローカルツール、<code>node_modules/</code>、<code>.env</code> などは作業環境側で管理します。<code>content/</code> と <code>theme/</code> は履歴の対象になるため、そこに秘密値や利用者の実データを埋め込まず、デモ用の素材で配布します。</p>
+<p>CMS本体と、この仕様に掲載するオリジナルの例にはCC0 1.0を適用します。各テーマのコード、デザイン、原稿、画像等の利用条件は、そのテーマの配布者が採用する別のライセンスに従います。ライブラリや素材の持ち込みには、それぞれのライセンスが適用されます。</p>
+<h2 id="themethemejson"><code>theme/theme.json</code></h2>
+<p>UTF-8のJSONファイルに、次の項目を指定します。</p>
+<table>
+<thead>
+<tr>
+<th scope="col">項目</th>
+<th scope="col">必須</th>
+<th scope="col">値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>はい</td>
+<td>空白だけではないテーマ名。<code>status</code> などに表示されます</td>
+</tr>
+<tr>
+<td><code>build</code></td>
+<td>はい</td>
+<td>ビルド用ESモジュールへの相対パス</td>
+</tr>
+<tr>
+<td><code>preview</code></td>
+<td>任意</td>
+<td>ローカルのリクエストを処理するESモジュールへの相対パス</td>
+</tr>
+<tr>
+<td><code>functions</code></td>
+<td>任意</td>
+<td>公開するNetlify Functionsのフォルダへの相対パス</td>
+</tr>
+<tr>
+<td><code>mobile</code></td>
+<td>任意</td>
+<td>スマートフォンから編集する原稿と表示方法の指定</td>
+</tr>
+</tbody>
+</table>
+<p><code>build</code>、<code>preview</code>、<code>functions</code> は <code>theme/</code> を起点とし、区切り文字に <code>/</code> を使います。マニフェストとその参照先には、テーマ内に実在する通常のファイルまたはフォルダを指定します。絶対パス、<code>.</code>、<code>..</code>、シンボリックリンクは使用できません。</p>
+<h2 id="ビルドと変更履歴">ビルドと変更履歴</h2>
+<p>ビルド用ESモジュールは、<code>export default async function build({ root, output })</code> のように関数をデフォルトエクスポートします。<code>root</code> はサイトフォルダ、<code>output</code> は呼び出しごとにCMSが用意する空の一時フォルダです。<code>await</code> が完了するまでに、HTMLや画像など、公開してよいファイルを <code>output</code> に書き出します。公開関数を持たないテーマは最低1ファイルを生成します。出力には通常のファイルとフォルダを使います。</p>
+<p>ビルドは <code>root</code> 下の編集元を読み、<code>output</code> に出力する処理として作ります。ビルド中に追跡対象の編集元が変わると処理が失敗します。CMSは正常に生成できた出力を <code>public/</code> へ入れ替えます。原稿の形式はテーマの自由です。たとえばテキスト、Markdown、JSON、またはテーマが読み取れる複数のファイルを使えます。</p>
+<p><code>init</code> は初期原稿とテーマから見本を生成し、最初の版を保存します。新規サイトの <code>public/</code> は未作成か空の状態にします。初期化済みのサイトで <code>init</code> を再実行すると、現在の状態を返します。<code>build</code>、<code>preview</code>、<code>publish</code> で編集元が変わっていれば、ビルドの成功時に新しい版を保存します。</p>
+<p><code>history</code> は版の一覧を、<code>status</code> は現在の版と未記録の変更を返します。<code>restore &lt;版番号&gt;</code> はその版の <code>content/</code> と <code>theme/</code> を戻し、ページを再生成します。<code>undo</code> は、未記録の変更がある場合は現在の保存済みの版を、変更がない場合は親の版を復元します。復元の直前に未記録の編集があれば、別の版に保存します。</p>
+<p>履歴は <code>.cms/history.sqlite</code> に保存されます。追跡対象は <code>content/</code> と <code>theme/</code> の通常ファイルです。両フォルダ内の <code>.git</code>、<code>node_modules</code>、<code>.DS_Store</code>、<code>Thumbs.db</code>、<code>.env</code>、<code>.env.*</code> は除外されます。公開済みサイトへの反映には、復元後に改めて <code>publish</code> を実行します。予約の受付記録などの実行データは、テーマが原稿と別の保存先に持つことで復元の影響を受けずに保持できます。</p>
+<h2 id="ローカルプレビューと公開関数">ローカルプレビューと公開関数</h2>
+<p><code>preview</code> はビルドして <code>127.0.0.1</code> でプレビューを提供します。既定ポートは4173です。<code>preview --port 0</code> で空きポートを選びます。実行中のプレビューで静的ページを更新するには、別の端末で <code>build</code> を実行してから再読み込みします。プレビュー用モジュール自体を変更した場合は、サーバーを再起動します。</p>
+<p>マニフェストの <code>preview</code> を使うと、静的配信の前にテーマ独自の処理を呼び出せます。<code>export default async function handle(request, { root, runtimeDir })</code> の形で、Web標準の <code>Request</code> を受け取ります。処理するURLには <code>Response</code> を返し、静的配信に渡す場合は <code>null</code> を返します。<code>runtimeDir</code> は <code>.cms/runtime</code> を指します。書き込みが必要な場合は、テーマ側でフォルダを用意し、予約のテストデータなどをここに保存できます。</p>
+<p>本番にサーバー処理が必要なら、マニフェストの <code>functions</code> でNetlify Functionsのフォルダを指定します。たとえば <code>&quot;functions&quot;: &quot;functions&quot;</code> を指定し、<code>theme/functions/</code> に関数を置きます。静的ページから使うAPIのURLを、Netlify Functionの <code>export const config = { path: '/api/example' }</code> と、ローカルの <code>preview</code> ハンドラーの両方で処理できます。</p>
+<p>サイトは利用者本人のNetlifyアカウントに公開します。利用者本人が <code>login</code> で接続を許可し、<code>teams</code> で確認したチームに <code>connect --new &lt;サイト名&gt; --team &lt;チーム&gt;</code> でサイトを作成するか、<code>connect --id &lt;サイトID&gt;</code> で既存サイトに接続します。利用者の公開依頼を受けて <code>publish</code> を実行します。CMSは対象の版から公開作業用のコピーを作り、<code>public/</code> と指定されたFunctionsをデプロイします。公開関数を含む場合、CMSはコピー内の <code>theme/</code> にnpm依存をインストールします。<code>package-lock.json</code> があるときは <code>npm ci</code>、<code>package.json</code> だけの場合は <code>npm install</code> を使用します。<code>theme/netlify.toml</code> があればその版のファイルを公開作業時の設定に使い、省略時はサイト直下の共通設定を使います。<a href="https://github.com/cum38898/agent-cms/blob/main/CLAUDE.md">利用者とClaudeの操作手順</a></p>
+<p>予約などの独自機能は、入力項目、受付条件、表示、API、データの保存先をテーマで決めます。たとえば、ローカルの受付デモは <code>runtimeDir</code> に保存し、本番の受付記録は利用者のNetlify Blobsに保存できます。定員を原稿に持たせる場合は、画面と受付APIが同じ公開版の原稿を使うように実装します。</p>
+<h2 id="スマートフォンのclaudeからの編集">スマートフォンのClaudeからの編集</h2>
+<p>対応するテーマでは <code>theme/theme.json</code> に <code>mobile</code> を追加します。利用者は同じNetlifyサイトで <code>mobile enable</code>、<code>publish</code> を実行し、同期を確認してから <code>mobile setup</code> で接続案内を生成します。利用者本人がClaudeに登録する <code>/mcp</code> はHTTPSで到達できる必要があります。公開原稿、下書き、公開履歴は利用者のNetlify Blobsに保存されます。<a href="https://github.com/cum38898/agent-cms/blob/main/MOBILE.md">接続とPCとの同期手順</a></p>
+<table>
+<thead>
+<tr>
+<th scope="col"><code>mobile</code> の項目</th>
+<th scope="col">必須</th>
+<th scope="col">値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>content</code></td>
+<td>はい</td>
+<td><code>content/</code> を起点とするUTF-8のJSONファイル。トップレベルはオブジェクトで、JSONにしたときUTF-8で512 KiB以内です</td>
+</tr>
+<tr>
+<td><code>render</code></td>
+<td>はい</td>
+<td><code>theme/</code> を起点とするHTMLレンダラーのESモジュール</td>
+</tr>
+<tr>
+<td><code>pages</code></td>
+<td>はい</td>
+<td>動的に配信するURLパスの配列。1件以上で重複なし。例 <code>[&quot;/&quot;, &quot;/index.html&quot;]</code></td>
+</tr>
+<tr>
+<td><code>guide</code></td>
+<td>任意</td>
+<td>Claudeが参照する原稿の編集案内。項目のJSON Pointer、値の形式、入力例などを文字列で記載します</td>
+</tr>
+</tbody>
+</table>
+<p><code>mobile.content</code> と <code>mobile.render</code> は通常のファイルを指す相対パスです。<code>pages</code> は <code>/</code> で始め、続けて半角英数字、<code>_</code>、<code>.</code>、<code>/</code>、<code>~</code>、<code>-</code> が使えます。<code>//</code> や <code>.</code>・<code>..</code> の区間を含むパスは使えません。CMSは <code>/mcp</code>、<code>/cms-preview</code>、<code>/.netlify</code> と配下を予約しています。スマホ編集を有効にした公開では <code>claude-site-mobile.mjs</code> もCMSが使用します。トップを <code>/</code> と <code>/index.html</code> の両方で動的に表示するなら、両方を <code>pages</code> に含めます。</p>
+<p>レンダラーは <code>export default async function render(content, { path, preview, assets })</code> の形で、指定された <code>path</code> の空でないHTML文字列を返します。同期関数でも動作します。<code>preview</code> は下書きを表示するときに <code>true</code> になります。<code>assets</code> は配信済みの静的ファイルのルート相対URLパスの配列です。原稿に配信済み画像を指定できる場合は、パスが <code>assets</code> に含まれることをテーマで確認します。</p>
+<p>PCでの静的ビルドとスマホ対応ページで、同じ原稿を使って同じ内容が表示されるようにします。原稿をHTMLに埋め込むときは、その箇所に合ったエスケープを行います。テーマの条件に合わない原稿は、レンダラーで項目と直し方が分かるエラーにします。配信前は初期原稿を検証し、下書きの作成時と公開時には、各 <code>pages</code> のHTMLを現在のレンダラーで検証します。</p>
+<p>下書きプレビューはリンクを知っている人が作成から7日間閲覧でき、スクリプト実行とフォーム送信は無効です。必要な情報はHTMLに出力し、画像やスタイルは <code>/assets/site.css</code> のようにルート相対パスで参照します。<code>preview</code> が <code>true</code> の場合は、たとえば予約フォームの代わりに受付条件だけを表示できます。スマホから変更できるのは指定したJSON原稿です。新しい画像の追加、テーマコードやレイアウトの変更はPCの作業フォルダで行います。</p>
+<p>テーマを更新してデプロイするとき、新しいレンダラーは切り替え前の公開中の原稿も描画できる必要があります。その原稿が使う素材を切り替え時の配信に補うには、レンダラーのモジュールから <code>contentAssets(content)</code> を名前付きエクスポートし、<code>[{ source: 'images/banner.webp', output: 'assets/banner.webp' }]</code> のような配列を返します。<code>source</code> は <code>content/</code>、<code>output</code> は <code>public/</code> を起点とします。前の版への復元にも、現在のレンダラーでその原稿を扱えて、参照する素材が利用できることが必要です。</p>
+<p>スマホ編集で予約条件も変える場合は、公開関数から <code>cms/mobile/content.mjs</code> の <code>publishedContent(context, fallback, { getStore, getDeployStore })</code> を呼ぶと、現在公開中の原稿を取得できます。<code>theme/functions/</code> 直下の関数からのインポート先は <code>../../cms/mobile/content.mjs</code> です。<code>context</code> はNetlifyから渡される関数コンテキスト、<code>fallback</code> は公開時に同梱する原稿、<code>getStore</code> と <code>getDeployStore</code> はテーマの依存に含めた <code>@netlify/blobs</code> から取得します。スマホ編集が有効なデプロイでは公開版を読み、有効化していない場合は <code>fallback</code> を返します。スマホ側の復元は過去の公開原稿を下書きにし、利用者が公開を依頼してから反映します。</p>
+<h2 id="動かせる最小例">動かせる最小例</h2>
+<p>CMS本体を新しいサイトフォルダに展開し、以下のファイルをUTF-8で作ります。追加のnpmパッケージは不要です。</p>
+<h3 id="themethemejson-1"><code>theme/theme.json</code></h3>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;まちの掲示板&quot;,
+  &quot;build&quot;: &quot;build.mjs&quot;
+}
+</code></pre>
+<h3 id="contentnoticejson"><code>content/notice.json</code></h3>
+<pre><code class="language-json">{
+  &quot;title&quot;: &quot;まちの掲示板&quot;,
+  &quot;message&quot;: &quot;次回の公園清掃は日曜日の朝9時からです。&quot;
+}
+</code></pre>
+<h3 id="themepagemjs"><code>theme/page.mjs</code></h3>
+<pre><code class="language-js">const entities = { '&amp;': '&amp;amp;', '&lt;': '&amp;lt;', '&gt;': '&amp;gt;' };
+
+function escapeText(text) {
+  return text.replace(/[&amp;&lt;&gt;]/g, character =&gt; entities[character]);
+}
+
+export default function render(content) {
+  for (const key of ['title', 'message']) {
+    if (typeof content?.[key] !== 'string' || !content[key].trim()) {
+      throw new Error(`${key} に空白以外の文字を入力してください。`);
+    }
+  }
+  const title = escapeText(content.title);
+  const message = escapeText(content.message);
+  return `&lt;!doctype html&gt;
+&lt;html lang=&quot;ja&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;utf-8&quot;&gt;
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+  &lt;title&gt;${title}&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main&gt;
+    &lt;h1&gt;${title}&lt;/h1&gt;
+    &lt;p&gt;${message}&lt;/p&gt;
+  &lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;`;
+}
+</code></pre>
+<h3 id="themebuildmjs"><code>theme/build.mjs</code></h3>
+<pre><code class="language-js">import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import render from './page.mjs';
+
+export default async function build({ root, output }) {
+  const text = await readFile(join(root, 'content', 'notice.json'), 'utf8');
+  const content = JSON.parse(text.replace(/^\uFEFF/, ''));
+  await writeFile(join(output, 'index.html'), render(content), 'utf8');
+}
+</code></pre>
+<h3 id="themeclaudemd"><code>theme/CLAUDE.md</code></h3>
+<pre><code class="language-markdown"># まちの掲示板の編集
+
+サイト名は `content/notice.json` の `title`、お知らせは `message` を編集します。どちらも空白以外の文字を含む文字列です。編集後はサイト直下の `CLAUDE.md` に沿ってプレビューし、表示を確認します。
+</code></pre>
+<p>サイトフォルダで操作します。Windowsなら以下の <code>node cms/cli.mjs</code> を <code>./cms.ps1</code> に置き換えられます。</p>
+<ol>
+<li><code>node cms/cli.mjs init</code> で最初の版を作成します。</li>
+<li><code>node cms/cli.mjs preview --port 0</code> で表示されたURLを開き、お知らせを確認します。</li>
+<li><code>message</code> の朝9時を朝10時に変更し、別の端末で <code>node cms/cli.mjs build --message &quot;集合時刻を変更&quot;</code> を実行します。ページを再読み込みすると朝10時に変わります。</li>
+<li><code>node cms/cli.mjs history</code> で初期版の番号が <code>1</code> であることを確認し、<code>node cms/cli.mjs restore 1</code> を実行します。ページを再読み込みすると朝9時に戻ります。プレビューは Ctrl+C で終了できます。</li>
+</ol>
+<p>この例をスマホ編集に対応させるには、<code>theme/theme.json</code> を以下に置き換えます。静的ビルドとスマホの公開ページで同じ <code>page.mjs</code> がHTMLを生成します。</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;まちの掲示板&quot;,
+  &quot;build&quot;: &quot;build.mjs&quot;,
+  &quot;mobile&quot;: {
+    &quot;content&quot;: &quot;notice.json&quot;,
+    &quot;render&quot;: &quot;page.mjs&quot;,
+    &quot;pages&quot;: [&quot;/&quot;, &quot;/index.html&quot;],
+    &quot;guide&quot;: &quot;サイト名は /title、お知らせは /message。どちらも空白以外の文字を含む文字列です。&quot;
+  }
+}
+</code></pre>
+        <p class="spec-source"><a href="https://github.com/cum38898/agent-cms/blob/main/THEME-SPEC.md">GitHubでMarkdown原文を読む</a></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner"><a href="../">38898 Agent CMSの配布ページ</a></div>
+  </footer>
+</body>
+</html>

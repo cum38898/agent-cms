@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Claudeでサイトを作り、プレビューして、自分のNetlifyに公開するための無料CMSです。テーマを選んで始められます。">
+  <link rel="canonical" href="https://cum38898.github.io/agent-cms/">
+  <link rel="stylesheet" href="./site.css">
+  <link rel="icon" href="data:,">
+  <title>38898 Agent CMS — Claudeでサイトを作って育てる</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./" aria-current="page">38898 Agent CMS</a>
+      <nav aria-label="サイトの案内">
+        <a href="#start">使い方</a>
+        <a href="./theme-spec/">テーマ仕様</a>
+        <a href="https://github.com/cum38898/agent-cms">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <div class="shell hero-inner">
+        <div>
+          <h1>Claudeに頼んで、<br>サイトを作って育てる。</h1>
+          <p class="intro">文章や写真を変える。プレビューで確かめる。自分のNetlifyに公開する。サイトを作った後の更新も、同じフォルダを開いてClaudeに頼めます。</p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/cum38898/agent-cms/releases/latest/download/agent-cms.zip">CMS本体をダウンロード <span>ZIP</span></a>
+            <a class="button button-secondary" href="https://themes.cum38898.info/agent-cms/">テーマストアで見る</a>
+          </div>
+          <p class="release">v0.1.0 <span aria-hidden="true">·</span> CMS本体は無料（CC0）</p>
+        </div>
+        <figure class="example">
+          <figcaption>Claudeへの依頼例</figcaption>
+          <blockquote>
+            <p>営業時間を19時までに変更して、公開前に見せて。</p>
+          </blockquote>
+          <blockquote>
+            <p>確認しました。この内容で公開して。</p>
+          </blockquote>
+        </figure>
+      </div>
+    </section>
+
+    <section class="shell section" id="start" aria-labelledby="start-title">
+      <h2 id="start-title">使い方</h2>
+      <ol class="steps">
+        <li>
+          <h3>テーマを選ぶ</h3>
+          <p>CMSを展開し、テーマの手順に沿ってテーマと初期原稿を同じサイトフォルダに配置します。</p>
+        </li>
+        <li>
+          <h3>Claudeでプレビューする</h3>
+          <p>Claude Desktopでそのフォルダをローカルの作業場所に選び、「このサイトをプレビューして」と頼みます。</p>
+        </li>
+        <li>
+          <h3>自分のNetlifyに公開する</h3>
+          <p>内容を確認してClaudeに公開を依頼します。初回は自分のNetlifyアカウントへの接続を承認します。</p>
+        </li>
+      </ol>
+      <p class="mobile-note">対応テーマでは、リモートコネクタを追加すると、スマートフォンのClaudeから原稿を確認・更新できます。</p>
+    </section>
+
+    <section class="maker" aria-labelledby="maker-title">
+      <div class="shell maker-inner">
+        <div>
+          <h2 id="maker-title">テーマを作る方へ</h2>
+          <p>テーマはCMS本体と独立して配布できます。必須のビルドに加えて、ローカルプレビュー、Netlify Functions、スマートフォン編集への対応をテーマごとに実装できます。テーマの利用条件はそれぞれの作者が定めます。</p>
+        </div>
+        <a class="button button-secondary" href="./theme-spec/">テーマ仕様を読む</a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>38898 Agent CMS</span>
+      <p>このサイトではCMSの配布と仕様の案内を行います。</p>
+    </div>
+  </footer>
+</body>
+</html>

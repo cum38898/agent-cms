@@ -1,0 +1,16 @@
+.cms/
+.cms-tools/
+.netlify/
+node_modules/
+public/
+dist/
+theme/
+content/
+.env
+.env.*
+*.key
+*.sqlite*
+*.zip
+__pycache__/
+.venv/
+.playwright-cli/
