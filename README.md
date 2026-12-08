@@ -2,7 +2,7 @@
 
 Claudeとの会話でサイトを作成・更新し、サイト所有者のNetlifyに公開するためのCMSです。CMS本体は無料で、デザイン、原稿の構成、予約受付などの機能をテーマごとに作れます。
 
-[CMS本体をダウンロード](https://github.com/cum38898/agent-cms/releases/latest/download/agent-cms.zip) · [配布サイト](https://cum38898.github.io/agent-cms/) · [38898 THEMES](https://themes.cum38898.info/agent-cms/)
+[CMS本体をダウンロード](https://themes.cum38898.info/tools/agent-cms/agent-cms.zip) · [配布ページ](https://themes.cum38898.info/agent-cms/) · [GitHub Releases](https://github.com/cum38898/agent-cms/releases)
 
 ## サイトを始める
 
@@ -14,13 +14,13 @@ Claudeとの会話でサイトを作成・更新し、サイト所有者のNetli
 
 ## テーマを作る
 
-テーマ作者が画面・原稿・追加機能を決めます。ビルド用モジュールとマニフェストから始め、プレビュー用API、Netlify Functions、スマホのClaudeからの下書き・確認・公開を必要に応じて加えられます。GitHub Pagesには仕様全文と動く最小例を掲載しています。[テーマ制作仕様](https://cum38898.github.io/agent-cms/theme-spec/) · [仕様の原文](THEME-SPEC.md) · [スマートフォン接続](MOBILE.md)
+テーマ作者が画面・原稿・追加機能を決めます。ビルド用モジュールとマニフェストから始め、プレビュー用API、Netlify Functions、スマホのClaudeからの下書き・確認・公開を必要に応じて加えられます。配布サイトに仕様全文と動く最小例を掲載しています。[テーマ制作仕様](https://themes.cum38898.info/agent-cms/theme-spec/) · [仕様の原文](THEME-SPEC.md) · [スマートフォン接続](MOBILE.md)
 
 ## ソースからの検証と配布
 
 ソースコードを取得した場合は、リポジトリのルートで `npm ci --prefix cms/mobile`、続けて `node --test` を実行してCMSを検証できます。テストにはNode.js 24以上を使います。配布ZIPは `python tools/package.py` で `dist/agent-cms.zip` に作成します。使用したソースは各リリースのタグから取得できます。[リリース一覧](https://github.com/cum38898/agent-cms/releases)
 
-テーマ仕様の原文を更新したときは、初回に `python -m pip install -r tools/requirements-pages.txt`、続けて `python tools/build-pages.py` を実行します。GitHub Pagesの公開元は `main` の `docs/` です。
+テーマ仕様の原文を更新したときは、初回に `python -m pip install -r tools/requirements-pages.txt`、続けて `python tools/build-pages.py` を実行します。販売サイトの `/agent-cms/` に設置する配布ページと仕様の原本は `docs/` にあります。
 
 ## ライセンス
 

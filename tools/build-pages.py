@@ -1,4 +1,4 @@
-"""Generate the checked-in GitHub Pages document from the root THEME-SPEC.md.
+"""Generate the storefront's theme specification from the root THEME-SPEC.md.
 
 Install: python -m pip install -r tools/requirements-pages.txt
 Generate: python tools/build-pages.py
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "THEME-SPEC.md"
 OUTPUT = ROOT / "docs" / "theme-spec" / "index.html"
 GITHUB = "https://github.com/cum38898/agent-cms"
-PAGES = "https://cum38898.github.io/agent-cms/"
+DISTRIBUTION_SITE = "https://themes.cum38898.info/agent-cms/"
 
 
 def inline_text(tokens):
@@ -32,7 +32,7 @@ def inline_text(tokens):
 
 
 def repo_url(value):
-    """Point Markdown links to repository files outside the Pages source."""
+    """Point Markdown links to repository files outside the published site."""
     target = urlsplit(value)
     if target.scheme or target.netloc or not target.path or target.path.startswith("/"):
         return value
@@ -85,7 +85,7 @@ def build_page(source):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="38898 Agent CMSのテーマ仕様。テーマの構成、ビルド、ローカルプレビュー、Netlifyへの公開、スマートフォン編集の実装を説明します。">
-  <link rel="canonical" href="{PAGES}theme-spec/">
+  <link rel="canonical" href="{DISTRIBUTION_SITE}theme-spec/">
   <link rel="stylesheet" href="../site.css">
   <link rel="icon" href="data:,">
   <title>{escape(title)} | 38898 Agent CMS</title>
