@@ -103,12 +103,17 @@ p { margin-block: 0 1rem; }
 .setup-list li { padding: 0.55rem 0 0.65rem 0.25rem; }
 .setup-list li + li { border-top: 1px solid var(--line); }
 .setup-list li::marker { color: var(--accent); font-weight: 700; }
-.setup-list a { display: inline-block; font-size: clamp(1rem, 2.4vw, 1.14rem); font-weight: 700; }
+.setup-list strong { font-size: clamp(1rem, 2.4vw, 1.14rem); }
 .setup-list p { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.setup-publish { margin: 0.7rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .start-controls {
-  margin: clamp(1.3rem, 3vh, 2rem) auto 0;
-  max-width: 34rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.6rem;
 }
+.start-controls details[open] { flex-basis: 100%; min-width: 0; }
 .start-action {
   display: inline-flex;
   justify-content: center;
@@ -130,15 +135,15 @@ p { margin-block: 0 1rem; }
 .start-action:focus-visible, #request-text:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .start-action::-webkit-details-marker { display: none; }
 #copy-status {
-  margin: 1rem 0 0;
+  margin: 0;
   font-size: 0.93rem;
   color: var(--muted);
-  text-wrap: balance;
 }
+#copy-status:not(:empty) { margin-top: 0.5rem; }
 #request-text {
   display: block;
   width: 100%;
-  margin: 1.25rem auto 0;
+  margin: 0.6rem 0 0;
   padding: 0.85rem 1rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
