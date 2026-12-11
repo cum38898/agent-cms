@@ -72,7 +72,7 @@
 </table>
 <p>テーマ単体の配布ZIPには <code>theme/</code> と必要な <code>content/</code> を収録すると、利用者がCMS本体の直下に展開できます。Node.js 24以上を使用します。ローカルのビルドやプレビューにnpm依存がある場合は、<code>theme/package.json</code> と必要に応じてロックファイルを同梱し、<code>npm ci</code> または <code>npm install</code> を <code>theme/</code> で実行する手順を案内します。CMS本体はローカルの <code>init</code>、<code>build</code>、<code>preview</code> でテーマの依存を自動インストールしません。</p>
 <p>配布物は編集元と初期素材から作ります。<code>public/</code> は初期化時に生成します。<code>.cms/</code> の作業履歴・実行データ・接続キー、<code>.netlify/</code> のサイトの紐付け、<code>.cms-tools/</code> のローカルツール、<code>node_modules/</code>、<code>.env</code> などは作業環境側で管理します。<code>content/</code> と <code>theme/</code> は履歴の対象になるため、そこに秘密値や利用者の実データを埋め込まず、デモ用の素材で配布します。</p>
-<p>CMS本体と、この仕様に掲載するオリジナルの例にはCC0 1.0を適用します。各テーマのコード、デザイン、原稿、画像等の利用条件は、そのテーマの配布者が採用する別のライセンスに従います。ライブラリや素材の持ち込みには、それぞれのライセンスが適用されます。</p>
+<p>CMS本体と、この仕様に掲載するオリジナルの例には0BSDを適用します。各テーマのコード、デザイン、原稿、画像等の利用条件は、そのテーマの配布者が採用する別のライセンスに従います。ライブラリや素材の持ち込みには、それぞれのライセンスが適用されます。</p>
 <h2 id="themethemejson"><code>theme/theme.json</code></h2>
 <p>UTF-8のJSONファイルに、次の項目を指定します。</p>
 <table>

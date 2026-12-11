@@ -1,6 +1,8 @@
 # ライセンスの適用範囲
 
-38898 Agent CMSの作者は、本体の独自コードと付属文書を **CC0 1.0 Universal** の下で提供します。商用での利用、複製、改変、再配布ができます。[CC0の全文](LICENSE) · [Creative Commonsによる説明](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)
+38898 Agent CMSの作者は、本体の独自コードと付属文書を **0BSD** の下で提供します。商用での利用、複製、改変、再配布ができます。[0BSDの全文](LICENSE) · [Open Source Initiativeのライセンス情報](https://opensource.org/license/0bsd)
+
+バージョン0.1.1までの公開版には、配布時のCC0 1.0 Universalが引き続き適用されます。
 
 ## 本体に含むもの
 
