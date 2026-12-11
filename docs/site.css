@@ -106,6 +106,10 @@ p { margin-block: 0 1rem; }
 .setup-list strong { font-size: clamp(1rem, 2.4vw, 1.14rem); }
 .setup-list p { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .setup-publish { margin: 0.7rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.faq { margin-top: 1.5rem; }
+.faq details { border-block: 1px solid var(--line); padding-block: 0.55rem; }
+.faq summary { font-weight: 700; cursor: pointer; }
+.faq p { margin: 0.55rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .start-controls {
   display: flex;
   flex-wrap: wrap;
